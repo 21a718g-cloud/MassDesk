@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/schemas/
+/docs/
+.worktrees/
+/Data/
+/Downloads/
+*.log
+*.part
+.env
+.env.local
+release/
