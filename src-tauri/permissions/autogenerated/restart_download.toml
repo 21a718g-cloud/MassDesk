@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-restart-download"
+description = "Enables the restart_download command without any pre-configured scope."
+commands.allow = ["restart_download"]
+
+[[permission]]
+identifier = "deny-restart-download"
+description = "Denies the restart_download command without any pre-configured scope."
+commands.deny = ["restart_download"]
