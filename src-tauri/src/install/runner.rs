@@ -1,0 +1,723 @@
+use super::inventory::{
+    check_install_conflict, correlate_inventory, is_edition_installed, scan_inventory_with,
+    RegistryReader, WindowsRegistryReader,
+};
+use super::mount::{resolve_img_setup, MountError, VolumeMounter, WindowsVolumeMounter};
+use crate::catalog::{CatalogSnapshot, Media};
+use crate::contracts::{
+    DownloadPhase, InstallConflict, Inventory, Operation, OperationKind, ProcessOutcome,
+    ReconciliationSummary,
+};
+use crate::events::{
+    unix_timestamp_secs, EventBus, EVENT_INVENTORY_CHANGED, EVENT_OPERATION_CHANGED,
+};
+use crate::install::inventory::scan_system_inventory;
+use crate::storage::{cleanup_download_files, Database, DirectoryGuard, DownloadFile};
+use std::collections::{HashSet, VecDeque};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use tauri::AppHandle;
+
+pub trait InstallSink: Send + Sync {
+    fn emit_operation(&self, op: &Operation);
+    fn emit_inventory(&self, inv: &Inventory);
+}
+
+#[derive(Default)]
+pub struct NoopInstallSink;
+
+impl InstallSink for NoopInstallSink {
+    fn emit_operation(&self, _op: &Operation) {}
+    fn emit_inventory(&self, _inv: &Inventory) {}
+}
+
+pub struct TauriInstallSink {
+    app: AppHandle,
+    events: Arc<EventBus>,
+}
+
+impl TauriInstallSink {
+    pub fn new(app: AppHandle, events: Arc<EventBus>) -> Self {
+        Self { app, events }
+    }
+}
+
+impl InstallSink for TauriInstallSink {
+    fn emit_operation(&self, op: &Operation) {
+        self.events
+            .emit_main(&self.app, EVENT_OPERATION_CHANGED, op.clone());
+    }
+
+    fn emit_inventory(&self, inv: &Inventory) {
+        self.events
+            .emit_main(&self.app, EVENT_INVENTORY_CHANGED, inv.clone());
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SpawnedExit {
+    pub pid: u32,
+    pub exit_code: Option<i32>,
+}
+
+pub trait ProcessRunner: Send + Sync {
+    fn spawn_and_wait_detached(
+        &self,
+        exe_path: &Path,
+        on_spawned: Box<dyn FnOnce(u32) + Send>,
+        on_exit: Box<dyn FnOnce(Result<Option<i32>, String>) + Send>,
+    ) -> Result<(), String>;
+}
+
+#[derive(Default)]
+pub struct MockProcessRunner {
+    exits: Mutex<VecDeque<SpawnedExit>>,
+    spawned_paths: Mutex<Vec<PathBuf>>,
+}
+
+impl MockProcessRunner {
+    pub fn push_exit(&self, exit: SpawnedExit) {
+        self.exits.lock().unwrap().push_back(exit);
+    }
+
+    pub fn spawned_paths(&self) -> Vec<PathBuf> {
+        self.spawned_paths.lock().unwrap().clone()
+    }
+}
+
+impl ProcessRunner for MockProcessRunner {
+    fn spawn_and_wait_detached(
+        &self,
+        exe_path: &Path,
+        on_spawned: Box<dyn FnOnce(u32) + Send>,
+        on_exit: Box<dyn FnOnce(Result<Option<i32>, String>) + Send>,
+    ) -> Result<(), String> {
+        self.spawned_paths
+            .lock()
+            .unwrap()
+            .push(exe_path.to_path_buf());
+        let next = self
+            .exits
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or(SpawnedExit {
+                pid: 1,
+                exit_code: Some(0),
+            });
+        on_spawned(next.pid);
+        thread::spawn(move || {
+            thread::sleep(std::time::Duration::from_millis(25));
+            on_exit(Ok(next.exit_code));
+        });
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct WindowsProcessRunner;
+
+impl ProcessRunner for WindowsProcessRunner {
+    fn spawn_and_wait_detached(
+        &self,
+        exe_path: &Path,
+        on_spawned: Box<dyn FnOnce(u32) + Send>,
+        on_exit: Box<dyn FnOnce(Result<Option<i32>, String>) + Send>,
+    ) -> Result<(), String> {
+        // Spawn directly without any shell or kill-on-close job object so the
+        // Microsoft installer survives independently if the user closes MassDesk.
+        let mut child = Command::new(exe_path)
+            .spawn()
+            .map_err(|error| error.to_string())?;
+        let pid = child.id();
+        on_spawned(pid);
+        thread::spawn(move || match child.wait() {
+            Ok(status) => on_exit(Ok(status.code())),
+            Err(err) => on_exit(Err(err.to_string())),
+        });
+        Ok(())
+    }
+}
+
+pub trait Notifier: Send + Sync {
+    fn notify_install_ready_for_activation(&self, title: &str, body: &str);
+}
+
+#[derive(Default)]
+pub struct MockNotifier {
+    messages: Mutex<Vec<(String, String)>>,
+}
+
+impl MockNotifier {
+    pub fn messages(&self) -> Vec<(String, String)> {
+        self.messages.lock().unwrap().clone()
+    }
+}
+
+impl Notifier for MockNotifier {
+    fn notify_install_ready_for_activation(&self, title: &str, body: &str) {
+        self.messages
+            .lock()
+            .unwrap()
+            .push((title.to_owned(), body.to_owned()));
+    }
+}
+
+#[derive(Default)]
+pub struct WindowsToastNotifier;
+
+impl Notifier for WindowsToastNotifier {
+    #[cfg(windows)]
+    fn notify_install_ready_for_activation(&self, title: &str, body: &str) {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+
+        let t = title
+            .replace('\'', "''")
+            .replace('&', "&amp;")
+            .replace('<', "&lt;");
+        let b = body
+            .replace('\'', "''")
+            .replace('&', "&amp;")
+            .replace('<', "&lt;");
+        let script = format!(
+            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; \
+             [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null; \
+             $xml = New-Object Windows.Data.Xml.Dom.XmlDocument; \
+             $xml.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>{t}</text><text>{b}</text></binding></visual></toast>'); \
+             $toast = [Windows.UI.Notifications.ToastNotification]::new($xml); \
+             [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('dev.massdesk.desktop').Show($toast)"
+        );
+        let _ = Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &script,
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
+    }
+
+    #[cfg(not(windows))]
+    fn notify_install_ready_for_activation(&self, _title: &str, _body: &str) {}
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum InstallError {
+    #[error("transferência não encontrada: {0}")]
+    JobNotFound(String),
+    #[error("a transferência ainda não está concluída")]
+    JobNotCompleted,
+    #[error("já existe uma instalação em curso para esta transferência")]
+    AlreadyRunning,
+    #[error("conflito prévio detetado: {0}")]
+    ConflictDetected(String),
+    #[error("ficheiro de instalação não encontrado no destino esperado")]
+    InstallerMissing,
+    #[error(transparent)]
+    Mount(#[from] MountError),
+    #[error("falha ao iniciar o instalador Microsoft: {0}")]
+    LaunchFailed(String),
+    #[error("erro interno de persistência: {0}")]
+    Persistence(String),
+}
+
+pub struct InstallManager {
+    db: Arc<Mutex<Database>>,
+    downloads_dir: PathBuf,
+    registry: Arc<Mutex<dyn RegistryReader>>,
+    mounter: Arc<dyn VolumeMounter>,
+    runner: Arc<dyn ProcessRunner>,
+    notifier: Arc<dyn Notifier>,
+    sink: Arc<dyn InstallSink>,
+}
+
+impl InstallManager {
+    pub fn new(
+        db: Arc<Mutex<Database>>,
+        downloads_dir: PathBuf,
+        sink: Arc<dyn InstallSink>,
+    ) -> Self {
+        Self {
+            db,
+            downloads_dir,
+            registry: Arc::new(Mutex::new(WindowsRegistryReader)),
+            mounter: Arc::new(WindowsVolumeMounter),
+            runner: Arc::new(WindowsProcessRunner),
+            notifier: Arc::new(WindowsToastNotifier),
+            sink,
+        }
+    }
+
+    pub fn with_adapters<R: RegistryReader + 'static>(
+        db: Arc<Mutex<Database>>,
+        downloads_dir: PathBuf,
+        registry: Arc<Mutex<R>>,
+        mounter: Arc<dyn VolumeMounter>,
+        runner: Arc<dyn ProcessRunner>,
+        notifier: Arc<dyn Notifier>,
+    ) -> Self {
+        Self {
+            db,
+            downloads_dir,
+            registry,
+            mounter,
+            runner,
+            notifier,
+            sink: Arc::new(NoopInstallSink),
+        }
+    }
+
+    pub fn scan_inventory(&self) -> Result<Inventory, InstallError> {
+        let snapshot = self.load_snapshot()?;
+        let now = unix_timestamp_secs();
+        let inv = {
+            let reg = self
+                .registry
+                .lock()
+                .map_err(|_| InstallError::Persistence("registry lock poisoned".to_owned()))?;
+            scan_inventory_with(&*reg, snapshot.as_ref(), now)
+        };
+        Ok(inv)
+    }
+
+    pub fn check_conflict(&self, job_id: &str) -> Result<Option<InstallConflict>, InstallError> {
+        let job = self.load_job(job_id)?;
+        let snapshot = self.load_snapshot()?;
+        let inv = self.scan_inventory()?;
+        Ok(check_install_conflict(
+            &job.edition_id,
+            job.install_architecture,
+            &inv,
+            snapshot.as_ref(),
+        ))
+    }
+
+    pub fn list_operations(&self) -> Result<Vec<Operation>, InstallError> {
+        let guard = self
+            .db
+            .lock()
+            .map_err(|_| InstallError::Persistence("database lock poisoned".to_owned()))?;
+        guard
+            .load_operations()
+            .map_err(|error| InstallError::Persistence(error.to_string()))
+    }
+
+    pub fn get_operation(&self, id: &str) -> Result<Operation, InstallError> {
+        let guard = self
+            .db
+            .lock()
+            .map_err(|_| InstallError::Persistence("database lock poisoned".to_owned()))?;
+        guard
+            .get_operation(id)
+            .map_err(|error| InstallError::Persistence(error.to_string()))?
+            .ok_or_else(|| InstallError::JobNotFound(id.to_owned()))
+    }
+
+    pub fn mounted_job_ids(&self) -> Result<HashSet<String>, InstallError> {
+        let guard = self
+            .db
+            .lock()
+            .map_err(|_| InstallError::Persistence("database lock poisoned".to_owned()))?;
+        let records = guard
+            .load_mount_records()
+            .map_err(|error| InstallError::Persistence(error.to_string()))?;
+        Ok(records
+            .into_iter()
+            .map(|(job_id, _, _, _)| job_id)
+            .collect())
+    }
+
+    pub fn install(
+        &self,
+        job_id: &str,
+        acknowledge_conflict: bool,
+    ) -> Result<Operation, InstallError> {
+        let job = self.load_job(job_id)?;
+        if job.phase != DownloadPhase::Completed {
+            return Err(InstallError::JobNotCompleted);
+        }
+
+        {
+            let existing = self.list_operations()?;
+            if existing.iter().any(|op| {
+                op.kind == OperationKind::Install
+                    && op.job_id.as_deref() == Some(job_id)
+                    && matches!(
+                        op.process_outcome,
+                        ProcessOutcome::Pending | ProcessOutcome::Running
+                    )
+            }) {
+                return Err(InstallError::AlreadyRunning);
+            }
+        }
+
+        if !acknowledge_conflict {
+            if let Some(conflict) = self.check_conflict(job_id)? {
+                return Err(InstallError::ConflictDetected(conflict.reason));
+            }
+        }
+
+        let _root_guard = DirectoryGuard::open(&self.downloads_dir, false)
+            .map_err(|_| InstallError::InstallerMissing)?;
+        let job_path = self.downloads_dir.join(&job.job_dir);
+        let _job_guard =
+            DirectoryGuard::open(&job_path, false).map_err(|_| InstallError::InstallerMissing)?;
+        let owned = DownloadFile::new(&job.job_dir, &job.file_name)
+            .map_err(|_| InstallError::InstallerMissing)?;
+        let installer_path = self
+            .downloads_dir
+            .join(owned.components().0)
+            .join(owned.components().1);
+        if !installer_path.is_file() {
+            return Err(InstallError::InstallerMissing);
+        }
+
+        let now = unix_timestamp_secs();
+        let (launch_exe, mount_image_path, mount_letter) = match job.variant.media {
+            Media::Online => (installer_path, None, None),
+            Media::Offline => {
+                let mount_root = self.mounter.mount_read_only(&installer_path)?;
+                let setup = match resolve_img_setup(&mount_root, job.install_architecture) {
+                    Ok(path) => path,
+                    Err(err) => {
+                        let _ = self.mounter.dismount(&installer_path);
+                        return Err(err.into());
+                    }
+                };
+                let img_str = installer_path.to_string_lossy().into_owned();
+                let root_str = mount_root.to_string_lossy().into_owned();
+                {
+                    let guard = self.db.lock().map_err(|_| {
+                        InstallError::Persistence("database lock poisoned".to_owned())
+                    })?;
+                    guard
+                        .save_mount_record(&job.id, &img_str, &root_str, now)
+                        .map_err(|error| InstallError::Persistence(error.to_string()))?;
+                }
+                (setup, Some(img_str), Some(root_str))
+            }
+        };
+
+        let op_id = format!("inst-{now}-{}", job.id);
+        let mut op = Operation {
+            id: op_id.clone(),
+            kind: OperationKind::Install,
+            job_id: Some(job.id.clone()),
+            edition_id: Some(job.edition_id.clone()),
+            install_architecture: Some(job.install_architecture),
+            process_outcome: ProcessOutcome::Pending,
+            exit_code: None,
+            installation_confirmed: false,
+            awaiting_inventory: true,
+            mount_image_path,
+            mount_letter,
+            error: None,
+            started_at: now,
+            completed_at: None,
+        };
+
+        {
+            let guard = self
+                .db
+                .lock()
+                .map_err(|_| InstallError::Persistence("database lock poisoned".to_owned()))?;
+            guard
+                .save_operation(&op)
+                .map_err(|error| InstallError::Persistence(error.to_string()))?;
+        }
+        self.sink.emit_operation(&op);
+
+        let db_spawn = Arc::clone(&self.db);
+        let op_id_spawn = op_id.clone();
+        let sink_spawn = Arc::clone(&self.sink);
+
+        let db_exit = Arc::clone(&self.db);
+        let op_id_exit = op_id.clone();
+        let downloads_dir_exit = self.downloads_dir.clone();
+        let reg_exit = Arc::clone(&self.registry);
+        let mounter_exit = Arc::clone(&self.mounter);
+        let notifier_exit = Arc::clone(&self.notifier);
+        let sink_exit = Arc::clone(&self.sink);
+
+        let launch_res = self.runner.spawn_and_wait_detached(
+            &launch_exe,
+            Box::new(move |_pid| {
+                if let Ok(guard) = db_spawn.lock() {
+                    if let Ok(Some(mut current)) = guard.get_operation(&op_id_spawn) {
+                        current.process_outcome = ProcessOutcome::Running;
+                        let _ = guard.save_operation(&current);
+                        sink_spawn.emit_operation(&current);
+                    }
+                }
+            }),
+            Box::new(move |exit_result| {
+                let completed_at = unix_timestamp_secs();
+                if let Ok(guard) = db_exit.lock() {
+                    if let Ok(Some(mut current)) = guard.get_operation(&op_id_exit) {
+                        match exit_result {
+                            Ok(Some(code)) => {
+                                current.process_outcome = ProcessOutcome::Exited;
+                                current.exit_code = Some(code);
+                            }
+                            Ok(None) => {
+                                current.process_outcome = ProcessOutcome::UnobservedAfterExit;
+                            }
+                            Err(err) => {
+                                current.process_outcome = ProcessOutcome::FailedToStart;
+                                current.error = Some(err);
+                            }
+                        }
+                        current.completed_at = Some(completed_at);
+                        let _ = guard.save_operation(&current);
+                        sink_exit.emit_operation(&current);
+                    }
+                }
+                let _ = reconcile_with_parts(
+                    &db_exit,
+                    &downloads_dir_exit,
+                    &reg_exit,
+                    &mounter_exit,
+                    &notifier_exit,
+                    &sink_exit,
+                    false,
+                );
+            }),
+        );
+
+        if let Err(err) = launch_res {
+            op.process_outcome = ProcessOutcome::FailedToStart;
+            op.awaiting_inventory = false;
+            op.error = Some(err.clone());
+            op.completed_at = Some(unix_timestamp_secs());
+            let guard = self
+                .db
+                .lock()
+                .map_err(|_| InstallError::Persistence("database lock poisoned".to_owned()))?;
+            let _ = guard.save_operation(&op);
+            self.sink.emit_operation(&op);
+            return Err(InstallError::LaunchFailed(err));
+        }
+
+        Ok(op)
+    }
+
+    pub fn reconcile_operations(&self) -> Result<ReconciliationSummary, InstallError> {
+        reconcile_with_parts(
+            &self.db,
+            &self.downloads_dir,
+            &self.registry,
+            &self.mounter,
+            &self.notifier,
+            &self.sink,
+            true,
+        )
+    }
+
+    fn load_job(&self, job_id: &str) -> Result<crate::contracts::DownloadJob, InstallError> {
+        let guard = self
+            .db
+            .lock()
+            .map_err(|_| InstallError::Persistence("database lock poisoned".to_owned()))?;
+        guard
+            .get_download_job(job_id)
+            .map_err(|error| InstallError::Persistence(error.to_string()))?
+            .ok_or_else(|| InstallError::JobNotFound(job_id.to_owned()))
+    }
+
+    fn load_snapshot(&self) -> Result<Option<CatalogSnapshot>, InstallError> {
+        let guard = self
+            .db
+            .lock()
+            .map_err(|_| InstallError::Persistence("database lock poisoned".to_owned()))?;
+        Ok(guard
+            .catalog()
+            .map_err(|error| InstallError::Persistence(error.to_string()))?
+            .snapshot)
+    }
+}
+
+pub fn reconcile_startup_operations(
+    db: &Arc<Mutex<Database>>,
+    downloads_dir: &Path,
+    sink: &Arc<dyn InstallSink>,
+) -> Result<ReconciliationSummary, InstallError> {
+    let registry: Arc<Mutex<dyn RegistryReader>> = Arc::new(Mutex::new(WindowsRegistryReader));
+    let mounter: Arc<dyn VolumeMounter> = Arc::new(WindowsVolumeMounter);
+    let notifier: Arc<dyn Notifier> = Arc::new(WindowsToastNotifier);
+    reconcile_with_parts(
+        db,
+        downloads_dir,
+        &registry,
+        &mounter,
+        &notifier,
+        sink,
+        true,
+    )
+}
+
+fn reconcile_with_parts(
+    db: &Arc<Mutex<Database>>,
+    downloads_dir: &Path,
+    registry: &Arc<Mutex<dyn RegistryReader>>,
+    mounter: &Arc<dyn VolumeMounter>,
+    notifier: &Arc<dyn Notifier>,
+    sink: &Arc<dyn InstallSink>,
+    mark_lost_running_unobserved: bool,
+) -> Result<ReconciliationSummary, InstallError> {
+    let mut summary = ReconciliationSummary::default();
+    let (snapshot, mut operations, mounts, latest_diag) = {
+        let guard = db
+            .lock()
+            .map_err(|_| InstallError::Persistence("database lock poisoned".to_owned()))?;
+        let snap = guard
+            .catalog()
+            .map_err(|error| InstallError::Persistence(error.to_string()))?
+            .snapshot;
+        let ops = guard
+            .load_operations()
+            .map_err(|error| InstallError::Persistence(error.to_string()))?;
+        let mounts = guard
+            .load_mount_records()
+            .map_err(|error| InstallError::Persistence(error.to_string()))?;
+        let diag = guard.latest_diagnostic().ok().flatten();
+        (snap, ops, mounts, diag)
+    };
+
+    let now = unix_timestamp_secs();
+    let inv = {
+        let reg = registry
+            .lock()
+            .map_err(|_| InstallError::Persistence("registry lock poisoned".to_owned()))?;
+        scan_inventory_with(&*reg, snapshot.as_ref(), now)
+    };
+    let correlated_inv = correlate_inventory(inv.clone(), latest_diag.as_ref());
+    sink.emit_inventory(&correlated_inv);
+
+    let mount_map: std::collections::HashMap<String, (String, String)> = mounts
+        .into_iter()
+        .map(|(job_id, img, root, _)| (job_id, (img, root)))
+        .collect();
+
+    for op in &mut operations {
+        if op.kind != OperationKind::Install {
+            continue;
+        }
+        let mut changed = false;
+
+        if mark_lost_running_unobserved
+            && matches!(
+                op.process_outcome,
+                ProcessOutcome::Pending | ProcessOutcome::Running
+            )
+        {
+            op.process_outcome = ProcessOutcome::UnobservedAfterExit;
+            changed = true;
+        }
+
+        if !op.installation_confirmed {
+            if let (Some(ed_id), Some(arch)) = (op.edition_id.as_deref(), op.install_architecture) {
+                if is_edition_installed(ed_id, arch, &inv, snapshot.as_ref()) {
+                    op.installation_confirmed = true;
+                    op.awaiting_inventory = false;
+                    changed = true;
+                }
+            }
+        }
+
+        if op.installation_confirmed {
+            if let Some(job_id) = op.job_id.clone() {
+                let mut ready_to_clean = true;
+                if let Some((img_path_str, root_str)) = mount_map.get(&job_id) {
+                    let img_path = Path::new(img_path_str);
+                    let mount_root = Path::new(root_str);
+                    if mounter.is_volume_in_use(img_path, mount_root) {
+                        ready_to_clean = false;
+                        summary.warnings.push(format!(
+                            "A imagem {img_path_str} ainda está em uso; será desmontada quando ficar livre."
+                        ));
+                    } else {
+                        match mounter.dismount(img_path) {
+                            Ok(()) => {
+                                if let Ok(guard) = db.lock() {
+                                    let _ = guard.delete_mount_record(&job_id);
+                                }
+                                summary.dismounted_images += 1;
+                            }
+                            Err(err) => {
+                                ready_to_clean = false;
+                                summary.warnings.push(err.to_string());
+                            }
+                        }
+                    }
+                }
+
+                if ready_to_clean {
+                    let maybe_job = db
+                        .lock()
+                        .ok()
+                        .and_then(|g| g.get_download_job(&job_id).ok().flatten());
+                    if let Some(mut job) = maybe_job {
+                        if job.phase == DownloadPhase::Completed {
+                            if let Ok(owned) = DownloadFile::new(&job.job_dir, &job.file_name) {
+                                let part_owned = DownloadFile::new(
+                                    &job.job_dir,
+                                    &format!("{}.part", job.file_name),
+                                )
+                                .ok();
+                                let mut files = vec![owned.clone()];
+                                if let Some(p) = &part_owned {
+                                    files.push(p.clone());
+                                }
+                                if downloads_dir
+                                    .join(&job.job_dir)
+                                    .join(&job.file_name)
+                                    .exists()
+                                {
+                                    if cleanup_download_files(downloads_dir, &files).is_ok() {
+                                        if let Ok(guard) = db.lock() {
+                                            let _ =
+                                                guard.remove_download_file(downloads_dir, &owned);
+                                            if let Some(p) = &part_owned {
+                                                let _ =
+                                                    guard.remove_download_file(downloads_dir, p);
+                                            }
+                                            job.phase = DownloadPhase::Cancelled;
+                                            job.downloaded_bytes = 0;
+                                            job.updated_at = now;
+                                            let _ = guard.save_download_job(&job);
+                                        }
+                                        summary.cleaned_jobs += 1;
+                                        notifier.notify_install_ready_for_activation(
+                                            "MassDesk — Instalação concluída",
+                                            "O Office terminou de instalar. Abra o MassDesk para concluir a ativação.",
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if changed {
+            if let Ok(guard) = db.lock() {
+                let _ = guard.save_operation(op);
+            }
+            sink.emit_operation(op);
+            summary.updated_operations += 1;
+        }
+    }
+
+    Ok(summary)
+}
+
+pub fn system_scan_inventory(catalog: Option<&CatalogSnapshot>) -> Inventory {
+    scan_system_inventory(catalog, unix_timestamp_secs())
+}
