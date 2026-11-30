@@ -1,105 +1,104 @@
-import { assetUrl } from "@/lib/utils"
+import { assetUrl } from "@/lib/utils";
 
-export type Locale = "pt" | "en"
+export type Locale = "pt" | "en";
 
 export interface NavItem {
-  id: "about" | "features" | "sources" | "faq"
-  label: string
-  href: string
+  id: "about" | "features" | "sources" | "faq";
+  label: string;
+  href: string;
 }
 
 export interface BentoCardCopy {
-  id: "catalog" | "downloads" | "installers" | "activation"
-  title: string
-  description: string
-  span: "wide" | "narrow"
+  id: "catalog" | "downloads" | "installers" | "activation";
+  title: string;
+  description: string;
+  span: "wide" | "narrow";
 }
 
 export interface SourcePoint {
-  id: string
-  title: string
-  detail: string
-  href?: string
-  linkLabel?: string
+  id: string;
+  title: string;
+  detail: string;
+  href?: string;
+  linkLabel?: string;
 }
 
 export interface FaqItem {
-  id: string
-  question: string
-  answer: string
+  id: string;
+  question: string;
+  answer: string;
 }
 
 export interface FooterColumn {
-  title: string
-  links: { label: string; href: string; external?: boolean; action?: "repo" }[]
+  title: string;
+  links: { label: string; href: string; external?: boolean; action?: "repo" }[];
 }
 
 export interface SiteCopy {
   meta: {
-    title: string
-    description: string
-  }
+    title: string;
+    description: string;
+  };
   nav: {
-    items: NavItem[]
-    linksMenuLabel: string
+    items: NavItem[];
+    linksMenuLabel: string;
     linksMenuItems: {
-      title: string
-      description: string
-      href: string
-      external?: boolean
-      action?: "repo"
-    }[]
-    downloadCta: string
-    languageLabel: string
-    openMenuLabel: string
-    closeMenuLabel: string
-  }
+      title: string;
+      description: string;
+      href: string;
+      external?: boolean;
+      action?: "repo";
+    }[];
+    downloadCta: string;
+    languageLabel: string;
+    openMenuLabel: string;
+    closeMenuLabel: string;
+  };
   hero: {
-    title: string
-    subtitle: string
-    primaryCta: string
-    secondaryCta: string
-    showcaseImageSrc: string
-    showcaseAlt: string
-    repoPendingTitle: string
-    repoPendingDescription: string
-  }
+    title: string;
+    subtitle: string;
+    primaryCta: string;
+    secondaryCta: string;
+    showcaseImageSrc: string;
+    showcaseAlt: string;
+    repoPendingTitle: string;
+    repoPendingDescription: string;
+  };
   about: {
-    title: string
-    description: string
-    cta: string
-  }
+    title: string;
+    description: string;
+    cta: string;
+  };
   features: {
-    title: string
-    subtitle: string
-    cards: BentoCardCopy[]
-  }
+    title: string;
+    subtitle: string;
+    cards: BentoCardCopy[];
+  };
   sources: {
-    title: string
-    subtitle: string
-    diagramLabel: string
-    points: SourcePoint[]
-  }
+    title: string;
+    subtitle: string;
+    diagramLabel: string;
+    points: SourcePoint[];
+  };
   download: {
-    title: string
-    subtitle: string
-    primaryButton: string
-    secondaryLink: string
-    pendingToastTitle: string
-    pendingToastDescription: string
-    inlineNotice: string
-  }
+    title: string;
+    subtitle: string;
+    primaryButton: string;
+    pendingToastTitle: string;
+    pendingToastDescription: string;
+    inlineNotice: string;
+  };
   faq: {
-    title: string
-    items: FaqItem[]
-  }
+    title: string;
+    items: FaqItem[];
+  };
   footer: {
-    description: string
-    madeByLabel: string
-    tagline: string
-    columns: FooterColumn[]
-    backToTopLabel: string
-  }
+    description: string;
+    madeByLabel: string;
+    tagline: string;
+    columns: FooterColumn[];
+    backToTopLabel: string;
+  };
 }
 
 export const siteContent: Record<Locale, SiteCopy> = {
@@ -246,7 +245,6 @@ export const siteContent: Record<Locale, SiteCopy> = {
       subtitle:
         "Executável direto para Windows 10 e 11. Sem instalação: abre o MassDesk.exe a partir de Transferências.",
       primaryButton: "Transferir o executável",
-      secondaryLink: "Ver no GitHub",
       pendingToastTitle: "Aplicação em desenvolvimento",
       pendingToastDescription:
         "Este é o protótipo de pré-lançamento. O ficheiro MassDesk.exe ficará disponível aqui na primeira versão.",
@@ -282,7 +280,8 @@ export const siteContent: Record<Locale, SiteCopy> = {
         },
         {
           id: "smartscreen",
-          question: "O Windows mostrou um aviso de segurança ao abrir o programa. É normal?",
+          question:
+            "O Windows mostrou um aviso de segurança ao abrir o programa. É normal?",
           answer:
             "Sim. Como é um projeto gratuito e de código aberto sem certificado digital pago, o SmartScreen do Windows pode mostrar um aviso na primeira abertura. Podes clicar em Mais informações e depois em Executar mesmo assim, ou rever o código no GitHub.",
         },
@@ -314,7 +313,11 @@ export const siteContent: Record<Locale, SiteCopy> = {
         {
           title: "Origens",
           links: [
-            { label: "Massgrave", href: "https://massgrave.dev", external: true },
+            {
+              label: "Massgrave",
+              href: "https://massgrave.dev",
+              external: true,
+            },
             {
               label: "Office C2R Links",
               href: "https://massgrave.dev/office_c2r_links",
@@ -335,8 +338,16 @@ export const siteContent: Record<Locale, SiteCopy> = {
         {
           title: "Projeto",
           links: [
-            { label: "jauzin23 (GitHub)", href: "https://github.com/jauzin23", external: true },
-            { label: "Repositório MassDesk", href: "#download", action: "repo" },
+            {
+              label: "jauzin23 (GitHub)",
+              href: "https://github.com/jauzin23",
+              external: true,
+            },
+            {
+              label: "Repositório MassDesk",
+              href: "#download",
+              action: "repo",
+            },
             { label: "Licença GPL-3.0", href: "#sources" },
           ],
         },
@@ -487,7 +498,6 @@ export const siteContent: Record<Locale, SiteCopy> = {
       subtitle:
         "Direct executable for Windows 10 and 11. No installation needed: open MassDesk.exe straight from Downloads.",
       primaryButton: "Download executable",
-      secondaryLink: "View on GitHub",
       pendingToastTitle: "App in development",
       pendingToastDescription:
         "This is the pre-release prototype. MassDesk.exe will be available here on the first release.",
@@ -523,7 +533,8 @@ export const siteContent: Record<Locale, SiteCopy> = {
         },
         {
           id: "smartscreen",
-          question: "Windows showed a security warning when opening the app. Is that normal?",
+          question:
+            "Windows showed a security warning when opening the app. Is that normal?",
           answer:
             "Yes. Because this is a free open-source project without a paid code-signing certificate, Windows SmartScreen may show a prompt on first launch. Click More info and Run anyway, or inspect the source code on GitHub.",
         },
@@ -555,7 +566,11 @@ export const siteContent: Record<Locale, SiteCopy> = {
         {
           title: "Sources",
           links: [
-            { label: "Massgrave", href: "https://massgrave.dev", external: true },
+            {
+              label: "Massgrave",
+              href: "https://massgrave.dev",
+              external: true,
+            },
             {
               label: "Office C2R Links",
               href: "https://massgrave.dev/office_c2r_links",
@@ -576,7 +591,11 @@ export const siteContent: Record<Locale, SiteCopy> = {
         {
           title: "Project",
           links: [
-            { label: "jauzin23 (GitHub)", href: "https://github.com/jauzin23", external: true },
+            {
+              label: "jauzin23 (GitHub)",
+              href: "https://github.com/jauzin23",
+              external: true,
+            },
             { label: "MassDesk Repository", href: "#download", action: "repo" },
             { label: "GPL-3.0 License", href: "#sources" },
           ],
@@ -585,4 +604,4 @@ export const siteContent: Record<Locale, SiteCopy> = {
       backToTopLabel: "Back to top",
     },
   },
-}
+};

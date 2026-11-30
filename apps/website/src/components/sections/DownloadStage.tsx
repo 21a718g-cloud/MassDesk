@@ -1,10 +1,14 @@
-import { useState } from "react"
-import { DownloadSimpleIcon, GithubLogoIcon, InfoIcon } from "@phosphor-icons/react"
-import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { siteConfig } from "@/config/siteConfig"
-import { useLocale } from "@/lib/i18n"
-import { assetUrl } from "@/lib/utils"
+import { useState } from "react";
+import {
+  DownloadSimpleIcon,
+  GithubLogoIcon,
+  InfoIcon,
+} from "@phosphor-icons/react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { siteConfig } from "@/config/siteConfig";
+import { useLocale } from "@/lib/i18n";
+import { assetUrl } from "@/lib/utils";
 
 const SUBTLE_PRODUCT_TILES = [
   {
@@ -21,32 +25,37 @@ const SUBTLE_PRODUCT_TILES = [
   },
   {
     src: assetUrl("products/powerpoint.svg"),
-    className: "bottom-20 right-[11%] -rotate-6 size-14 sm:right-[17%] sm:size-16",
+    className:
+      "bottom-20 right-[11%] -rotate-6 size-14 sm:right-[17%] sm:size-16",
   },
-] as const
+] as const;
 
 export function DownloadStage() {
-  const { t } = useLocale()
-  const [showPendingNotice, setShowPendingNotice] = useState(false)
+  const { t } = useLocale();
+  const [showPendingNotice, setShowPendingNotice] = useState(false);
 
   const handleDownloadClick = () => {
     if (siteConfig.releaseDownloadUrl) {
-      window.open(siteConfig.releaseDownloadUrl, "_blank", "noopener,noreferrer")
-      return
+      window.open(
+        siteConfig.releaseDownloadUrl,
+        "_blank",
+        "noopener,noreferrer",
+      );
+      return;
     }
-    setShowPendingNotice(true)
-  }
+    setShowPendingNotice(true);
+  };
 
   const handleGitHubClick = () => {
     if (siteConfig.githubRepoUrl) {
-      window.open(siteConfig.githubRepoUrl, "_blank", "noopener,noreferrer")
-      return
+      window.open(siteConfig.githubRepoUrl, "_blank", "noopener,noreferrer");
+      return;
     }
-    setShowPendingNotice(true)
+    setShowPendingNotice(true);
     toast.info(t.hero.repoPendingTitle, {
       description: t.hero.repoPendingDescription,
-    })
-  }
+    });
+  };
 
   return (
     <section
@@ -109,16 +118,6 @@ export function DownloadStage() {
             <DownloadSimpleIcon weight="bold" className="size-4.5" />
             {t.download.primaryButton}
           </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleGitHubClick}
-            className="press-feedback h-12 w-full cursor-pointer rounded-xl border-white/15 bg-[#121212]/90 px-6 text-[15px] font-medium text-[#F0F1F7] hover:border-white/30 hover:bg-[#191A1F] sm:w-auto"
-          >
-            <GithubLogoIcon weight="fill" className="size-4.5" />
-            {t.download.secondaryLink}
-          </Button>
         </div>
 
         {showPendingNotice && (
@@ -132,5 +131,5 @@ export function DownloadStage() {
         )}
       </div>
     </section>
-  )
+  );
 }
