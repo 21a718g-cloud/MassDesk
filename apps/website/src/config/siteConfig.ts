@@ -23,7 +23,8 @@ export const siteConfig: SiteConfig = {
   versionLabel: "v0.1.0",
   platformLabel: "Windows 10 / 11 (x64)",
   githubRepoUrl: "https://github.com/jauzin23/MassDesk",
-  releaseDownloadUrl: "https://github.com/jauzin23/MassDesk/releases/latest",
+  releaseDownloadUrl:
+    "https://github.com/jauzin23/MassDesk/releases/latest/download/MassDesk.exe",
   author: {
     name: "jauzin23",
     githubUrl: "https://github.com/jauzin23",

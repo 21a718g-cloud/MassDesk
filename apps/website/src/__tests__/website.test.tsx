@@ -73,7 +73,7 @@ describe("MassDesk website interactive prototype", () => {
     ).toBeInTheDocument()
   })
 
-  it("opens the GitHub releases URL when clicking primary download button", () => {
+  it("starts the direct executable download when clicking primary download button", () => {
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null)
     render(<App initialLocale="pt" />)
 
@@ -84,7 +84,7 @@ describe("MassDesk website interactive prototype", () => {
     fireEvent.click(downloadBtn)
 
     expect(openSpy).toHaveBeenCalledWith(
-      "https://github.com/jauzin23/MassDesk/releases/latest",
+      "https://github.com/jauzin23/MassDesk/releases/latest/download/MassDesk.exe",
       "_blank",
       "noopener,noreferrer"
     )

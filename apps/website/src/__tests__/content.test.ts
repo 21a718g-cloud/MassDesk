@@ -67,7 +67,7 @@ describe("siteContent & siteConfig integrity", () => {
     expect(siteConfig.upstreamLinks.cas).toBe("https://github.com/gravesoft/CAS")
     expect(siteConfig.githubRepoUrl).toBe("https://github.com/jauzin23/MassDesk")
     expect(siteConfig.releaseDownloadUrl).toBe(
-      "https://github.com/jauzin23/MassDesk/releases/latest"
+      "https://github.com/jauzin23/MassDesk/releases/latest/download/MassDesk.exe"
     )
   })
 })
