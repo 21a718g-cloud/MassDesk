@@ -4,24 +4,28 @@ on:
   push:
     branches: [main, feat/desktop-app]
     paths-ignore:
-      - "website/**"
+      - "apps/website/**"
       - ".github/workflows/pages.yml"
   pull_request:
     branches: [main]
     paths-ignore:
-      - "website/**"
+      - "apps/website/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 jobs:
   verify-and-build:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
       - uses: dtolnay/rust-toolchain@1.92.0
       - run: npm ci
       - run: npm run test -- --run
@@ -31,4 +35,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: MassDesk-x64-windows
-          path: src-tauri/target/release/MassDesk.exe
+          path: apps/desktop/src-tauri/target/release/MassDesk.exe
