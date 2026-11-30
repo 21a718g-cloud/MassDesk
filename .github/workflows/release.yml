@@ -3,6 +3,7 @@ name: Build and Release MassDesk
 on:
   push:
     branches: [main, feat/desktop-app]
+    tags: ["v*"]
     paths-ignore:
       - "apps/website/**"
       - ".github/workflows/pages.yml"
@@ -12,6 +13,9 @@ on:
       - "apps/website/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   verify-and-build:
@@ -36,3 +40,61 @@ jobs:
         with:
           name: MassDesk-x64-windows
           path: apps/desktop/src-tauri/target/release/MassDesk.exe
+
+      - name: Prepare checksums and VirusTotal scan
+        if: startsWith(github.ref, 'refs/tags/v')
+        id: release_meta
+        shell: pwsh
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          $exePath = "src-tauri/target/release/MassDesk.exe"
+          $hash = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  MassDesk.exe" | Out-File -FilePath "src-tauri/target/release/SHA256SUMS.txt" -Encoding ascii -NoNewline
+          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          $vtUrl = "https://www.virustotal.com/gui/file/$hash"
+          "vt_url=$vtUrl" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+          if ([string]::IsNullOrWhiteSpace($env:VT_API_KEY)) {
+            Write-Warning "VT_API_KEY secret is not set; skipping automatic VirusTotal upload."
+            "vt_scanned=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+
+          $fileSize = (Get-Item $exePath).Length
+          $uploadUrl = "https://www.virustotal.com/api/v3/files"
+          if ($fileSize -gt 32MB) {
+            $resp = Invoke-RestMethod -Uri "https://www.virustotal.com/api/v3/files/upload_url" -Headers @{ "x-apikey" = $env:VT_API_KEY }
+            $uploadUrl = $resp.data
+          }
+
+          $code = curl.exe -s -o vt_response.json -w "%{http_code}" `
+            -X POST $uploadUrl `
+            -H "x-apikey: $env:VT_API_KEY" `
+            -F "file=@$exePath"
+          if ($code -ge 200 -and $code -lt 300) {
+            Write-Host "Uploaded to VirusTotal: $vtUrl"
+            "vt_scanned=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            Write-Warning "VirusTotal upload returned HTTP $code"
+            Get-Content vt_response.json -ErrorAction SilentlyContinue
+            "vt_scanned=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            apps/desktop/src-tauri/target/release/MassDesk.exe
+            apps/desktop/src-tauri/target/release/SHA256SUMS.txt
+          body: |
+            ## MassDesk ${{ github.ref_name }} (Windows x64 Portable)
+
+            Built directly from public source in GitHub Actions.
+
+            ### Verification
+            - **SHA-256 (`MassDesk.exe`):** `${{ steps.release_meta.outputs.sha256 }}`
+            - **VirusTotal:** [View scan report](${{ steps.release_meta.outputs.vt_url }})
+
+            > **SmartScreen note:** `MassDesk.exe` is unsigned, so Windows SmartScreen may show a warning on first launch. Always verify the SHA-256 checksum above against `SHA256SUMS.txt` before running.

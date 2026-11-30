@@ -279,11 +279,17 @@ export const siteContent: Record<Locale, SiteCopy> = {
             "Sim. A aplicação deteta instalações existentes no computador, mesmo que tenham sido feitas fora do MassDesk.",
         },
         {
+          id: "activate-flow",
+          question: "O que acontece quando clico em Ativar?",
+          answer:
+            "O MassDesk descarrega os scripts oficiais do Massgrave (MAS e CAS) a partir de um commit exato, valida o hash SHA-256 e executa-os com pedido de administrador (UAC) sem os modificar e sem telemetria.",
+        },
+        {
           id: "smartscreen",
           question:
             "O Windows mostrou um aviso de segurança ao abrir o programa. É normal?",
           answer:
-            "Sim. Como é um projeto gratuito e de código aberto sem certificado digital pago, o SmartScreen do Windows pode mostrar um aviso na primeira abertura. Podes clicar em Mais informações e depois em Executar mesmo assim, ou rever o código no GitHub.",
+            "Sim. Como é um projeto gratuito e de código aberto sem certificado digital pago, o SmartScreen do Windows pode mostrar um aviso na primeira abertura. Podes verificar o hash SHA-256 e o relatório do VirusTotal na página da Release no GitHub antes de clicar em Mais informações e Executar mesmo assim.",
         },
         {
           id: "when",
@@ -532,11 +538,17 @@ export const siteContent: Record<Locale, SiteCopy> = {
             "Yes. The app detects existing installations on the computer, even if they were installed outside MassDesk.",
         },
         {
+          id: "activate-flow",
+          question: "What happens when I click Activate?",
+          answer:
+            "MassDesk fetches the official Massgrave scripts (MAS and CAS) from a pinned Git commit, verifies their SHA-256 hash, and runs them with standard Windows elevation (UAC) without modifying them and with zero telemetry.",
+        },
+        {
           id: "smartscreen",
           question:
             "Windows showed a security warning when opening the app. Is that normal?",
           answer:
-            "Yes. Because this is a free open-source project without a paid code-signing certificate, Windows SmartScreen may show a prompt on first launch. Click More info and Run anyway, or inspect the source code on GitHub.",
+            "Yes. Because this is a free open-source project without a paid code-signing certificate, Windows SmartScreen may show a prompt on first launch. You can verify the SHA-256 checksum and VirusTotal report on the GitHub Release page before clicking More info and Run anyway.",
         },
         {
           id: "when",

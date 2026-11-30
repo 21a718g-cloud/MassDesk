@@ -71,6 +71,8 @@ MassDesk is essentially a frontend for Massgrave's tools. It doesn't host any Mi
 
 The Office catalog comes from [Massgrave's public download links](https://massgrave.dev/office_c2r_links), which point to official Microsoft `.exe` and `.img` files. The activation functionality relies on [Microsoft Activation Scripts](https://github.com/massgravel/Microsoft-Activation-Scripts) and [Check Activation Status](https://github.com/gravesoft/CAS).
 
+Before running `MAS_AIO.cmd` or `CAS`, MassDesk checks the file size and SHA-256 hash against the pinned commit in [upstream-manifest.json](apps/desktop/src-tauri/resources/upstream-manifest.json), then runs it elevated with the standard unattended switch (`/Ohook /S` or `/HWID-NoEditionChange /S`). Tagged releases are built directly in GitHub Actions from this repo with `SHA256SUMS.txt` and a VirusTotal link attached.
+
 ## Build from Source
 
 You'll need Windows 10 or 11, Node.js and Rust `1.92.0` (defined in [rust-toolchain.toml](rust-toolchain.toml)).
