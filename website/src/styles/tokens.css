@@ -1,0 +1,150 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/noto-sans";
+@import "@fontsource-variable/jetbrains-mono";
+
+:root {
+  color-scheme: dark;
+
+  --bg-canvas: #121212;
+  --bg-elevated: #0d0d0d;
+  --bg-tile: #111113;
+  --bg-glass: rgba(24, 24, 26, 0.78);
+
+  --text-primary: #f0f1f7;
+  --text-body: #d0d1d7;
+  --text-muted: #9ca3af;
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-rule: rgba(255, 255, 255, 0.14);
+
+  --accent-primary: #2563eb;
+  --accent-ice: #38bdf8;
+  --accent-sky: #7dd3fc;
+
+  --cta-bg: #fafafa;
+  --cta-ink: #111113;
+
+  --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Noto Sans Variable", "Noto Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-canvas);
+  color: var(--text-body);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-canvas);
+  color: var(--text-body);
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-display);
+  color: var(--text-primary);
+}
+
+.font-mono-meta {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background-color: rgba(56, 189, 248, 0.28);
+  color: var(--text-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ice);
+  outline-offset: 3px;
+}
+
+/* Custom dark scrollbar aligned with MassDesk graphite */
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272c;
+  border-radius: 9999px;
+  border: 2px solid var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a42;
+}
+
+/* Exclusive CSS FAQ accordion interpolation when supported */
+.faq-details::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size 260ms var(--ease-out),
+    content-visibility 260ms allow-discrete;
+}
+
+.faq-details[open]::details-content {
+  block-size: auto;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+}
+
+.press-feedback {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.press-feedback:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-hover-lift {
+    transition:
+      transform 220ms var(--ease-out),
+      border-color 220ms ease;
+  }
+
+  .card-hover-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .card-hover-lift:hover {
+    transform: none;
+  }
+
+  .press-feedback:active {
+    transform: none;
+  }
+}

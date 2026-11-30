@@ -3,8 +3,14 @@ name: Build and Release MassDesk
 on:
   push:
     branches: [main, feat/desktop-app]
+    paths-ignore:
+      - "website/**"
+      - ".github/workflows/pages.yml"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "website/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 jobs:
