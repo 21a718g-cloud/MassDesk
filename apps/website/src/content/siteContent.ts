@@ -291,12 +291,6 @@ export const siteContent: Record<Locale, SiteCopy> = {
           answer:
             "Sim. Como é um projeto gratuito e de código aberto sem certificado digital pago, o SmartScreen do Windows pode mostrar um aviso na primeira abertura. Podes verificar o hash SHA-256 e o relatório do VirusTotal na página da Release no GitHub antes de clicar em Mais informações e Executar mesmo assim.",
         },
-        {
-          id: "when",
-          question: "Quando fica disponível para transferir?",
-          answer:
-            "A aplicação ainda está em construção. Assim que a primeira versão estiver pronta, o ficheiro fica disponível aqui.",
-        },
       ],
     },
     footer: {
@@ -549,12 +543,6 @@ export const siteContent: Record<Locale, SiteCopy> = {
             "Windows showed a security warning when opening the app. Is that normal?",
           answer:
             "Yes. Because this is a free open-source project without a paid code-signing certificate, Windows SmartScreen may show a prompt on first launch. You can verify the SHA-256 checksum and VirusTotal report on the GitHub Release page before clicking More info and Run anyway.",
-        },
-        {
-          id: "when",
-          question: "When will it be ready to download?",
-          answer:
-            "The app is still under construction. As soon as the first release is ready, the file will be available here.",
         },
       ],
     },
