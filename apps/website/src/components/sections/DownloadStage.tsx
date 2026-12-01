@@ -36,11 +36,7 @@ export function DownloadStage() {
 
   const handleDownloadClick = () => {
     if (siteConfig.releaseDownloadUrl) {
-      window.open(
-        siteConfig.releaseDownloadUrl,
-        "_blank",
-        "noopener,noreferrer",
-      );
+      window.location.assign(siteConfig.releaseDownloadUrl);
       return;
     }
     setShowPendingNotice(true);
@@ -110,14 +106,26 @@ export function DownloadStage() {
 
         {/* Actions */}
         <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
-          <Button
-            type="button"
-            onClick={handleDownloadClick}
-            className="press-feedback h-12 w-full cursor-pointer rounded-xl bg-[#FAFAFA] px-7 text-[15px] font-semibold text-[#111113] shadow-[0_12px_32px_-12px_rgba(56,189,248,0.4)] hover:bg-white sm:w-auto"
-          >
-            <DownloadSimpleIcon weight="bold" className="size-4.5" />
-            {t.download.primaryButton}
-          </Button>
+          {siteConfig.releaseDownloadUrl ? (
+            <Button
+              asChild
+              className="press-feedback h-12 w-full cursor-pointer rounded-xl bg-[#FAFAFA] px-7 text-[15px] font-semibold text-[#111113] shadow-[0_12px_32px_-12px_rgba(56,189,248,0.4)] hover:bg-white sm:w-auto"
+            >
+              <a href={siteConfig.releaseDownloadUrl} download="MassDesk.exe">
+                <DownloadSimpleIcon weight="bold" className="size-4.5" />
+                {t.download.primaryButton}
+              </a>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              onClick={handleDownloadClick}
+              className="press-feedback h-12 w-full cursor-pointer rounded-xl bg-[#FAFAFA] px-7 text-[15px] font-semibold text-[#111113] shadow-[0_12px_32px_-12px_rgba(56,189,248,0.4)] hover:bg-white sm:w-auto"
+            >
+              <DownloadSimpleIcon weight="bold" className="size-4.5" />
+              {t.download.primaryButton}
+            </Button>
+          )}
         </div>
 
         {showPendingNotice && (

@@ -73,22 +73,18 @@ describe("MassDesk website interactive prototype", () => {
     ).toBeInTheDocument()
   })
 
-  it("starts the direct executable download when clicking primary download button", () => {
-    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null)
+  it("links the primary download button directly to the latest executable release", () => {
     render(<App initialLocale="pt" />)
 
-    const downloadBtn = screen.getByRole("button", {
+    const downloadLink = screen.getByRole("link", {
       name: /Transferir o executável/i,
     })
 
-    fireEvent.click(downloadBtn)
-
-    expect(openSpy).toHaveBeenCalledWith(
-      "https://github.com/jauzin23/MassDesk/releases/latest/download/MassDesk.exe",
-      "_blank",
-      "noopener,noreferrer"
+    expect(downloadLink).toHaveAttribute(
+      "href",
+      "https://github.com/jauzin23/MassDesk/releases/latest/download/MassDesk.exe"
     )
-    openSpy.mockRestore()
+    expect(downloadLink).toHaveAttribute("download", "MassDesk.exe")
   })
 
   it("shows SmartScreen guidance in the FAQ accordion", () => {
