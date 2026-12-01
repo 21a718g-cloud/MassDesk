@@ -200,6 +200,8 @@ pub fn run() {
         std::process::exit(code);
     }
 
+    install::runner::WindowsToastNotifier::register_aumid();
+
     let manifest = upstream::manifest::ArtifactManifest::bundled()
         .expect("invalid embedded upstream manifest");
 

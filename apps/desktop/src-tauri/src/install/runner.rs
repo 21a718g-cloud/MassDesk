@@ -176,35 +176,110 @@ impl Notifier for MockNotifier {
 #[derive(Default)]
 pub struct WindowsToastNotifier;
 
-impl Notifier for WindowsToastNotifier {
+const TOAST_AUMID: &str = "MassDesk";
+const TOAST_ICON_FILE_NAME: &str = "toast-icon.png";
+const TOAST_ICON_PNG: &[u8] = include_bytes!("../../icons/toast-icon.png");
+
+fn escape_xml(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+fn escape_ps_single_quoted(value: &str) -> String {
+    value.replace('\'', "''")
+}
+
+/// Ensures the embedded MassDesk PNG icon exists inside `dir` for Windows toast attribution.
+fn ensure_toast_icon_in(dir: &Path) -> Option<PathBuf> {
+    if std::fs::create_dir_all(dir).is_err() {
+        return None;
+    }
+    let icon_path = dir.join(TOAST_ICON_FILE_NAME);
+    let needs_write = match std::fs::read(&icon_path) {
+        Ok(existing) => existing != TOAST_ICON_PNG,
+        Err(_) => true,
+    };
+    if needs_write && std::fs::write(&icon_path, TOAST_ICON_PNG).is_err() {
+        return None;
+    }
+    Some(icon_path)
+}
+
+fn ensure_toast_icon() -> Option<PathBuf> {
+    let paths = crate::storage::appdata::resolve_system_app_paths(None).ok()?;
+    ensure_toast_icon_in(&paths.data_dir)
+}
+
+fn build_toast_xml(title: &str, body: &str, icon_uri: Option<&str>) -> String {
+    let t = escape_xml(title);
+    let b = escape_xml(body);
+    let image = icon_uri
+        .map(|uri| format!("<image placement=\"appLogoOverride\" src=\"{}\"/>", escape_xml(uri)))
+        .unwrap_or_default();
+    format!(
+        "<toast><visual><binding template=\"ToastGeneric\">{image}<text>{t}</text><text>{b}</text></binding></visual></toast>"
+    )
+}
+
+fn build_toast_script(title: &str, body: &str, icon_path: Option<&Path>) -> String {
+    let icon_uri_attr = icon_path
+        .and_then(|p| url::Url::from_file_path(p).ok())
+        .map(|u| u.to_string());
+    let xml_payload = escape_ps_single_quoted(&build_toast_xml(title, body, icon_uri_attr.as_deref()));
+    let icon_registry_stmt = icon_path
+        .map(|p| {
+            let escaped = escape_ps_single_quoted(&p.to_string_lossy());
+            format!(
+                "New-ItemProperty -Path $aumidPath -Name 'IconUri' -Value '{escaped}' -PropertyType String -Force | Out-Null; "
+            )
+        })
+        .unwrap_or_default();
+
+    format!(
+        "$aumidPath = 'HKCU:\\Software\\Classes\\AppUserModelId\\{TOAST_AUMID}'; \
+         if (-not (Test-Path $aumidPath)) {{ New-Item -Path $aumidPath -Force | Out-Null }}; \
+         New-ItemProperty -Path $aumidPath -Name 'DisplayName' -Value 'MassDesk' -PropertyType String -Force | Out-Null; \
+         {icon_registry_stmt}\
+         [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; \
+         [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null; \
+         $xml = New-Object Windows.Data.Xml.Dom.XmlDocument; \
+         $xml.LoadXml('{xml_payload}'); \
+         $toast = [Windows.UI.Notifications.ToastNotification]::new($xml); \
+         [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{TOAST_AUMID}').Show($toast)"
+    )
+}
+
+impl WindowsToastNotifier {
+    /// Registers the MassDesk AUMID and icon on Windows at startup.
     #[cfg(windows)]
-    fn notify_install_ready_for_activation(&self, title: &str, body: &str) {
+    pub fn register_aumid() {
+        use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+
+        let aumid_wide: Vec<u16> = TOAST_AUMID
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        unsafe {
+            let _ = SetCurrentProcessExplicitAppUserModelID(aumid_wide.as_ptr());
+        }
+        let _ = ensure_toast_icon();
+    }
+
+    #[cfg(not(windows))]
+    pub fn register_aumid() {}
+
+    /// Displays a Windows toast notification with the MassDesk application logo.
+    #[cfg(windows)]
+    pub fn notify(&self, title: &str, body: &str) {
         use std::os::windows::process::CommandExt;
         use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
-        let t = title
-            .replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-            .replace('"', "&quot;")
-            .replace('\'', "''");
-        let b = body
-            .replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-            .replace('"', "&quot;")
-            .replace('\'', "''");
-        let script = format!(
-            "$aumidPath = 'HKCU:\\Software\\Classes\\AppUserModelId\\dev.massdesk.desktop'; \
-             if (-not (Test-Path $aumidPath)) {{ New-Item -Path $aumidPath -Force | Out-Null }}; \
-             New-ItemProperty -Path $aumidPath -Name 'DisplayName' -Value 'MassDesk' -PropertyType String -Force | Out-Null; \
-             [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; \
-             [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null; \
-             $xml = New-Object Windows.Data.Xml.Dom.XmlDocument; \
-             $xml.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>{t}</text><text>{b}</text></binding></visual></toast>'); \
-             $toast = [Windows.UI.Notifications.ToastNotification]::new($xml); \
-             [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('dev.massdesk.desktop').Show($toast)"
-        );
+        let icon_path = ensure_toast_icon();
+        let script = build_toast_script(title, body, icon_path.as_deref());
         let _ = Command::new("powershell.exe")
             .args([
                 "-NoProfile",
@@ -219,7 +294,13 @@ impl Notifier for WindowsToastNotifier {
     }
 
     #[cfg(not(windows))]
-    fn notify_install_ready_for_activation(&self, _title: &str, _body: &str) {}
+    pub fn notify(&self, _title: &str, _body: &str) {}
+}
+
+impl Notifier for WindowsToastNotifier {
+    fn notify_install_ready_for_activation(&self, title: &str, body: &str) {
+        self.notify(title, body);
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -890,4 +971,51 @@ fn reconcile_with_parts(
 
 pub fn system_scan_inventory(catalog: Option<&CatalogSnapshot>) -> Inventory {
     scan_system_inventory(catalog, unix_timestamp_secs())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ensure_toast_icon_in_writes_embedded_png_and_is_idempotent() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = ensure_toast_icon_in(temp.path()).expect("icon path");
+        assert_eq!(path, temp.path().join(TOAST_ICON_FILE_NAME));
+        assert_eq!(std::fs::read(&path).unwrap(), TOAST_ICON_PNG);
+
+        // Overwrite with stale bytes and verify it restores the embedded icon.
+        std::fs::write(&path, b"stale").unwrap();
+        let restored = ensure_toast_icon_in(temp.path()).expect("restored icon path");
+        assert_eq!(restored, path);
+        assert_eq!(std::fs::read(&path).unwrap(), TOAST_ICON_PNG);
+    }
+
+    #[test]
+    fn build_toast_xml_includes_logo_and_escapes_text() {
+        let with_icon = build_toast_xml(
+            "Ativação & <Teste>",
+            "O'Brien \"ok\"",
+            Some("file:///C:/Users/Test/toast-icon.png"),
+        );
+        assert!(with_icon.contains("<image placement=\"appLogoOverride\" src=\"file:///C:/Users/Test/toast-icon.png\"/>"));
+        assert!(with_icon.contains("<text>Ativação &amp; &lt;Teste&gt;</text>"));
+        assert!(with_icon.contains("<text>O&apos;Brien &quot;ok&quot;</text>"));
+
+        let without_icon = build_toast_xml("Titulo", "Corpo", None);
+        assert!(!without_icon.contains("appLogoOverride"));
+        assert!(without_icon.contains("<text>Titulo</text><text>Corpo</text>"));
+    }
+
+    #[test]
+    fn build_toast_script_sets_icon_uri_and_escapes_single_quotes() {
+        let temp = tempfile::tempdir().unwrap();
+        let icon_dir = temp.path().join("O'Connor");
+        let icon_path = ensure_toast_icon_in(&icon_dir).unwrap();
+        let script = build_toast_script("Instalação 'OK'", "Corpo", Some(&icon_path));
+        assert!(script.contains("-Name 'IconUri'"));
+        assert!(script.contains("O''Connor"));
+        assert!(script.contains("appLogoOverride"));
+        assert!(script.contains("Instalação &apos;OK&apos;"));
+    }
 }

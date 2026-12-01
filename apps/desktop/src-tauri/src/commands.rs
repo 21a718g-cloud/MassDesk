@@ -1,8 +1,8 @@
 use crate::catalog::{refresh_catalog as fetch_and_parse_catalog, CatalogSnapshot};
 use crate::contracts::{
     ActivationTarget, ArtifactProvenance, CatalogView, DiagnosticObservation, DownloadJob,
-    InstallArchitecture, InstallConflict, Inventory, Operation, ReconciliationSummary,
-    UserPreferences,
+    InstallArchitecture, InstallConflict, Inventory, Observation, Operation, ProcessOutcome,
+    ReconciliationSummary, UserPreferences,
 };
 use crate::downloads::manager::{DownloadManager, TauriJobSink};
 use crate::events::{
@@ -10,7 +10,7 @@ use crate::events::{
     EVENT_SOURCE_CHANGED,
 };
 pub use crate::install::inventory::correlate_inventory;
-use crate::install::runner::{InstallManager, TauriInstallSink};
+use crate::install::runner::{InstallManager, TauriInstallSink, WindowsToastNotifier};
 use crate::lifecycle::RunMode;
 use crate::storage::db::RefreshUpdate;
 use crate::storage::{
@@ -18,7 +18,7 @@ use crate::storage::{
     DownloadFile,
 };
 use crate::upstream::manifest::ArtifactManifest;
-use crate::upstream::runner::UpstreamManager;
+use crate::upstream::runner::{ActivationRunResult, UpstreamManager};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, State};
 
@@ -298,6 +298,35 @@ pub async fn activate_windows(
     run_activation_command(app, state, ActivationTarget::Windows).await
 }
 
+fn activation_succeeded(target: ActivationTarget, res: &ActivationRunResult) -> bool {
+    if res.operation.process_outcome != ProcessOutcome::Exited
+        || res.operation.exit_code != Some(0)
+        || res.operation.error.is_some()
+    {
+        return false;
+    }
+    let Some(diag) = res.diagnosis.as_ref() else {
+        return false;
+    };
+    match target {
+        ActivationTarget::Office => diag.office_license == Observation::Confirmed,
+        ActivationTarget::Windows => diag.windows_license == Observation::Confirmed,
+    }
+}
+
+fn activation_success_notification(target: ActivationTarget) -> (&'static str, &'static str) {
+    match target {
+        ActivationTarget::Office => (
+            "Ativação do Office concluída",
+            "O Microsoft Office foi ativado com sucesso.",
+        ),
+        ActivationTarget::Windows => (
+            "Ativação do Windows concluída",
+            "O Windows foi ativado com sucesso.",
+        ),
+    }
+}
+
 async fn run_activation_command(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -318,6 +347,10 @@ async fn run_activation_command(
         if let Ok(inv) = install.scan_inventory() {
             let correlated = correlate_inventory(inv, res.diagnosis.as_ref());
             events.emit_main(&app, EVENT_INVENTORY_CHANGED, correlated);
+        }
+        if activation_succeeded(target, &res) {
+            let (title, body) = activation_success_notification(target);
+            WindowsToastNotifier.notify(title, body);
         }
         Ok(res.operation)
     })
@@ -558,4 +591,93 @@ fn shell_open_target(target: &str, error_message: &str) -> Result<(), String> {
 #[cfg(not(windows))]
 fn shell_open_target(_target: &str, error_message: &str) -> Result<(), String> {
     Err(error_message.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contracts::{DiagnosticMethodEvidence, OperationKind};
+
+    fn sample_operation(
+        kind: OperationKind,
+        process_outcome: ProcessOutcome,
+        exit_code: Option<i32>,
+        error: Option<&str>,
+    ) -> Operation {
+        Operation {
+            id: "act-1".to_owned(),
+            kind,
+            job_id: None,
+            edition_id: None,
+            install_architecture: None,
+            process_outcome,
+            exit_code,
+            installation_confirmed: false,
+            awaiting_inventory: false,
+            mount_image_path: None,
+            mount_letter: None,
+            error: error.map(str::to_owned),
+            started_at: 1,
+            completed_at: Some(2),
+        }
+    }
+
+    fn sample_diag(windows_license: Observation, office_license: Observation) -> DiagnosticObservation {
+        DiagnosticObservation {
+            id: "diag-1".to_owned(),
+            artifact_id: "mas-aio".to_owned(),
+            commit: "abc".to_owned(),
+            adapter_version: 1,
+            process_outcome: ProcessOutcome::Exited,
+            exit_code: Some(0),
+            overall_license: Observation::Unknown,
+            windows_license,
+            office_license,
+            method_evidence: DiagnosticMethodEvidence::default(),
+            installations: Vec::new(),
+            warnings: Vec::new(),
+            observed_at: 2,
+            report_ref: "rep".to_owned(),
+            raw_excerpt: None,
+        }
+    }
+
+    #[test]
+    fn activation_succeeded_requires_clean_exit_and_confirmed_target_license() {
+        let ok_office = ActivationRunResult {
+            operation: sample_operation(OperationKind::OfficeOhook, ProcessOutcome::Exited, Some(0), None),
+            diagnosis: Some(sample_diag(Observation::Absent, Observation::Confirmed)),
+        };
+        assert!(activation_succeeded(ActivationTarget::Office, &ok_office));
+        assert!(!activation_succeeded(ActivationTarget::Windows, &ok_office));
+
+        let ok_windows = ActivationRunResult {
+            operation: sample_operation(OperationKind::WindowsHwid, ProcessOutcome::Exited, Some(0), None),
+            diagnosis: Some(sample_diag(Observation::Confirmed, Observation::Absent)),
+        };
+        assert!(activation_succeeded(ActivationTarget::Windows, &ok_windows));
+
+        let non_zero = ActivationRunResult {
+            operation: sample_operation(OperationKind::WindowsHwid, ProcessOutcome::Exited, Some(1), None),
+            diagnosis: Some(sample_diag(Observation::Confirmed, Observation::Absent)),
+        };
+        assert!(!activation_succeeded(ActivationTarget::Windows, &non_zero));
+
+        let with_error = ActivationRunResult {
+            operation: sample_operation(
+                OperationKind::OfficeOhook,
+                ProcessOutcome::Exited,
+                Some(0),
+                Some("stderr"),
+            ),
+            diagnosis: Some(sample_diag(Observation::Absent, Observation::Confirmed)),
+        };
+        assert!(!activation_succeeded(ActivationTarget::Office, &with_error));
+
+        let cancelled = ActivationRunResult {
+            operation: sample_operation(OperationKind::WindowsHwid, ProcessOutcome::Cancelled, None, None),
+            diagnosis: None,
+        };
+        assert!(!activation_succeeded(ActivationTarget::Windows, &cancelled));
+    }
 }
