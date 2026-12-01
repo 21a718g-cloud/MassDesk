@@ -16,10 +16,22 @@ export function SiteFooter() {
   const [showTop, setShowTop] = useState(false)
 
   useEffect(() => {
-    const onScroll = () => setShowTop(window.scrollY > 420)
-    onScroll()
+    let rafId = 0
+    const update = () => {
+      rafId = 0
+      const next = window.scrollY > 420
+      setShowTop((prev) => (prev === next ? prev : next))
+    }
+    const onScroll = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(update)
+    }
+    update()
     window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      if (rafId) window.cancelAnimationFrame(rafId)
+    }
   }, [])
 
   const handleFooterLink = (

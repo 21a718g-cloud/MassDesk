@@ -512,6 +512,12 @@ export type DitherProps = Omit<ComponentProps<"div">, "children" | "color"> &
      * @default false
      */
     interactive?: boolean
+    /**
+     * Maximum device pixel ratio used for the dot grid. Capping this avoids
+     * excessive fragment shading on high-DPI displays and low-end GPUs.
+     * @default 1.5
+     */
+    maxDpr?: number
   }
 
 type Rgba = [number, number, number, number]
@@ -1465,14 +1471,18 @@ export function Dither({
   speed = 1,
   fps = 30,
   interactive = false,
+  maxDpr = 1.5,
   className,
   style,
   ref,
   ...props
 }: DitherProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
-  // The field only draws while it is near the viewport.
-  const [near, setNear] = useState(false)
+  // Lazy-initialize WebGL on first intersection, then keep context alive and
+  // pause/resume animation via `nearRef` so scrolling never recompiles shaders.
+  const [hasEntered, setHasEntered] = useState(false)
+  const nearRef = useRef(false)
+  const syncRef = useRef<(() => void) | null>(null)
   const [status, setStatus] = useState<Status>("pending")
   // Bumped when the browser restores a lost WebGL context.
   const [contextKey, setContextKey] = useState(0)
@@ -1513,7 +1523,12 @@ export function Dither({
     const root = rootRef.current
     if (!root) return
     const observer = new IntersectionObserver(
-      ([entry]) => setNear(entry.isIntersecting),
+      ([entry]) => {
+        const isNear = entry.isIntersecting
+        nearRef.current = isNear
+        if (isNear) setHasEntered(true)
+        syncRef.current?.()
+      },
       { rootMargin: "100px" }
     )
     observer.observe(root)
@@ -1522,7 +1537,7 @@ export function Dither({
 
   useEffect(() => {
     const root = rootRef.current
-    if (!near || !root) return
+    if (!hasEntered || !root) return
 
     const hub = acquireHub()
     const target = hub && (hub.refs === 1 ? hubTarget(hub) : copyTarget())
@@ -1620,7 +1635,15 @@ export function Dither({
       const width = root.clientWidth
       const height = root.clientHeight
       if (!width || !height) return
-      const dpr = window.devicePixelRatio || 1
+      const hardwareDpr = window.devicePixelRatio || 1
+      const isLowEnd =
+        (typeof navigator !== "undefined" &&
+          navigator.hardwareConcurrency > 0 &&
+          navigator.hardwareConcurrency <= 4) ||
+        (typeof navigator !== "undefined" &&
+          "deviceMemory" in navigator &&
+          Number((navigator as { deviceMemory?: number }).deviceMemory) <= 4)
+      const dpr = Math.min(hardwareDpr, isLowEnd ? Math.min(maxDpr, 1) : maxDpr)
       let devicePerDot = Math.max(1, Math.round(dotSize * dpr))
       // Stay inside what the GPU can draw in one go.
       while (
@@ -1643,11 +1666,15 @@ export function Dither({
       draw()
     }
 
-    // Animate only while the tab is visible and motion is allowed.
+    // Animate only while near the viewport, tab is visible, and motion is allowed.
     // Otherwise hold the last frame.
     const sync = () => {
       const running =
-        ready && !stopped && !document.hidden && !reducedMotion.matches
+        nearRef.current &&
+        ready &&
+        !stopped &&
+        !document.hidden &&
+        !reducedMotion.matches
       if (running && !frame) {
         previous = 0
         frame = requestAnimationFrame(tick)
@@ -1658,6 +1685,7 @@ export function Dither({
         video?.pause()
       }
     }
+    syncRef.current = sync
 
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick)
@@ -1829,6 +1857,7 @@ export function Dither({
 
     return () => {
       disposed = true
+      syncRef.current = null
       cancelAnimationFrame(frame)
       cancelAnimationFrame(retry)
       cancelAnimationFrame(paintFrame)
@@ -1857,7 +1886,7 @@ export function Dither({
       releaseHub(hub, member)
       target.canvas.remove()
     }
-  }, [near, layer, dotSize, contextKey])
+  }, [hasEntered, layer, dotSize, maxDpr, contextKey])
 
   useEffect(() => {
     repaint.current?.()

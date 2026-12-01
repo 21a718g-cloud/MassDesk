@@ -148,3 +148,8 @@ h4,
     transform: none;
   }
 }
+
+.section-lazy {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+}

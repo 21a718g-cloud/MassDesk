@@ -43,8 +43,8 @@ export function HeroSection() {
           }}
         />
 
-        {/* WebGL2 Bayer-dithered aurora curtains, radially masked so edges feather cleanly */}
-        <div className="absolute inset-0 [mask-image:radial-gradient(ellipse_82%_72%_at_50%_36%,black_25%,transparent_84%)]">
+        {/* WebGL2 Bayer-dithered aurora curtains, radially feathered via static vignette */}
+        <div className="absolute inset-0">
           <Dither
             pattern="aurora"
             colors={HERO_DITHER_STOPS}
@@ -52,10 +52,12 @@ export function HeroSection() {
             dotSize={2}
             intensity={0.62}
             speed={reduceMotion ? 0 : 0.65}
-            fps={30}
+            fps={24}
+            maxDpr={1.25}
             interactive={!reduceMotion}
             className="opacity-80"
           />
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_82%_72%_at_50%_36%,transparent_25%,#121212_84%)]" />
         </div>
 
         {/* Top & bottom canvas fades */}
@@ -66,19 +68,19 @@ export function HeroSection() {
       {/* Hero Foreground Content */}
       <div className="pointer-events-none relative z-10 mx-auto w-full max-w-[1120px] px-4 sm:px-6">
         <div className="mx-auto flex max-w-[740px] flex-col items-center text-center">
-          <BlurFade delay={0.04} duration={reduceMotion ? 0.15 : 0.45} offset={10}>
+          <BlurFade delay={0.04} duration={reduceMotion ? 0.15 : 0.4} offset={10} blur="0px">
             <h1 className="text-balance text-[2.25rem] font-bold leading-[1.14] tracking-[-0.03em] text-[#F0F1F7] sm:text-[2.85rem] md:text-[3.35rem]">
               {t.hero.title}
             </h1>
           </BlurFade>
 
-          <BlurFade delay={0.12} duration={reduceMotion ? 0.15 : 0.45} offset={8}>
+          <BlurFade delay={0.12} duration={reduceMotion ? 0.15 : 0.4} offset={8} blur="0px">
             <p className="mt-5 max-w-[540px] text-pretty text-[15px] leading-relaxed text-[#D0D1D7] sm:text-[17px]">
               {t.hero.subtitle}
             </p>
           </BlurFade>
 
-          <BlurFade delay={0.18} duration={reduceMotion ? 0.15 : 0.45} offset={8}>
+          <BlurFade delay={0.18} duration={reduceMotion ? 0.15 : 0.4} offset={8} blur="0px">
             <div className="pointer-events-auto mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
               <Button
                 type="button"
@@ -104,8 +106,9 @@ export function HeroSection() {
 
         <BlurFade
           delay={0.26}
-          duration={reduceMotion ? 0.15 : 0.55}
+          duration={reduceMotion ? 0.15 : 0.45}
           offset={12}
+          blur="0px"
           className="pointer-events-auto"
         >
           <AppShowcaseTilt

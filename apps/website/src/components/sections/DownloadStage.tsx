@@ -30,12 +30,12 @@ export function DownloadStage() {
   return (
     <section
       id="download"
-      className="relative isolate mx-auto w-full max-w-[1120px] overflow-hidden px-4 py-24 sm:px-6 md:py-32"
+      className="section-lazy relative isolate mx-auto w-full max-w-[1120px] overflow-hidden px-4 py-24 sm:px-6 md:py-32"
     >
       {/* Subtle centered ambient glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-14 left-1/2 -z-10 h-64 w-[520px] -translate-x-1/2 rounded-full bg-[#2563EB]/14 blur-3xl"
+        className="pointer-events-none absolute top-6 left-1/2 -z-10 h-80 w-[620px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(37,99,235,0.16)_0%,rgba(37,99,235,0.05)_48%,transparent_72%)]"
       />
 
       {/* Very subtle floating Office / Word / Excel / PowerPoint backdrop icons */}

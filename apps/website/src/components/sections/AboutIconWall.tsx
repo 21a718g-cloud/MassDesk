@@ -45,7 +45,7 @@ export function AboutIconWall() {
   return (
     <section
       id="about"
-      className="relative isolate mx-auto flex min-h-[500px] w-full max-w-[1280px] items-center justify-center overflow-hidden px-4 py-24 sm:px-6 md:min-h-[560px]"
+      className="section-lazy relative isolate mx-auto flex min-h-[500px] w-full max-w-[1280px] items-center justify-center overflow-hidden px-4 py-24 sm:px-6 md:min-h-[560px]"
     >
       {/* Subtle Hydra-style tilted product tile wall behind centered copy */}
       <div

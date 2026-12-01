@@ -10,7 +10,7 @@ export function SourcesSplit() {
   return (
     <section
       id="sources"
-      className="mx-auto w-full max-w-[1120px] px-4 py-20 sm:px-6 md:py-28"
+      className="section-lazy mx-auto w-full max-w-[1120px] px-4 py-20 sm:px-6 md:py-28"
     >
       <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-16">
         {/* Left: Clean editorial heading & summary */}

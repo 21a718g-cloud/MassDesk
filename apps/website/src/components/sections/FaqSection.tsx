@@ -16,7 +16,7 @@ export function FaqSection() {
   return (
     <section
       id="faq"
-      className="mx-auto w-full max-w-[1120px] px-4 py-20 sm:px-6 md:py-28"
+      className="section-lazy mx-auto w-full max-w-[1120px] px-4 py-20 sm:px-6 md:py-28"
     >
       <div className="mx-auto max-w-[740px]">
         <h2 className="text-[1.85rem] font-semibold leading-[1.15] tracking-[-0.03em] text-[#F0F1F7] sm:text-[2.45rem]">

@@ -59,9 +59,12 @@ export function SiteHeader() {
 
   useEffect(() => {
     const navIds = t.nav.items.map((item) => item.id)
+    let rafId = 0
 
-    const onScroll = () => {
-      setPinned(window.scrollY > 48)
+    const updateScrollState = () => {
+      rafId = 0
+      const nextPinned = window.scrollY > 48
+      setPinned((prev) => (prev === nextPinned ? prev : nextPinned))
 
       if (Date.now() < scrollLockUntilRef.current) return
 
@@ -80,7 +83,7 @@ export function SiteHeader() {
 
       // Clear active pill when in Hero (above first section) or past FAQ into Download/Footer
       if (firstRect.top > probeY || lastRect.bottom < window.innerHeight * 0.22) {
-        setActiveSection(null)
+        setActiveSection((prev) => (prev === null ? prev : null))
         return
       }
 
@@ -91,12 +94,20 @@ export function SiteHeader() {
           current = id
         }
       }
-      setActiveSection(current)
+      setActiveSection((prev) => (prev === current ? prev : current))
     }
 
-    onScroll()
+    const onScroll = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(updateScrollState)
+    }
+
+    updateScrollState()
     window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      if (rafId) window.cancelAnimationFrame(rafId)
+    }
   }, [t.nav.items])
 
   useEffect(() => {
@@ -160,7 +171,7 @@ export function SiteHeader() {
                 y: 12,
                 borderRadius: "9999px",
                 borderColor: "rgba(255,255,255,0.12)",
-                backgroundColor: "rgba(20,20,23,0.88)",
+                backgroundColor: "rgba(20,20,23,0.92)",
                 boxShadow: "0 12px 36px rgba(0,0,0,0.65)",
                 paddingLeft: "16px",
                 paddingRight: "10px",
@@ -182,8 +193,8 @@ export function SiteHeader() {
             ? { duration: 0 }
             : { duration: 0.4, ease: [0.77, 0, 0.175, 1] }
         }
-        className="pointer-events-auto relative mx-auto flex w-full items-center justify-between border backdrop-blur-md backdrop-saturate-[140%]"
-        style={{ willChange: "max-width, height, border-radius" }}
+        className="pointer-events-auto relative mx-auto flex w-full items-center justify-between border backdrop-blur-sm"
+        style={{ willChange: "transform" }}
       >
         {/* Brand mark */}
         <a

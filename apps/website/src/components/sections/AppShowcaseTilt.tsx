@@ -14,6 +14,7 @@ interface AppShowcaseTiltProps {
 
 export function AppShowcaseTilt({ imageSrc, alt }: AppShowcaseTiltProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const rectRef = useRef<DOMRect | null>(null)
   const reduceMotion = useReducedMotion()
   const [finePointer, setFinePointer] = useState(false)
 
@@ -38,9 +39,15 @@ export function AppShowcaseTilt({ imageSrc, alt }: AppShowcaseTiltProps) {
 
   const interactiveEnabled = finePointer && !reduceMotion
 
+  const handlePointerEnter = () => {
+    if (!interactiveEnabled || !containerRef.current) return
+    rectRef.current = containerRef.current.getBoundingClientRect()
+  }
+
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!interactiveEnabled || !containerRef.current) return
-    const rect = containerRef.current.getBoundingClientRect()
+    const rect = rectRef.current ?? containerRef.current.getBoundingClientRect()
+    rectRef.current = rect
     const px = (event.clientX - rect.left) / rect.width
     const py = (event.clientY - rect.top) / rect.height
 
@@ -52,14 +59,18 @@ export function AppShowcaseTilt({ imageSrc, alt }: AppShowcaseTiltProps) {
   }
 
   const handlePointerLeave = () => {
+    rectRef.current = null
     rawRotateX.set(0)
     rawRotateY.set(0)
     spotOpacity.set(0)
   }
 
+  const webpSrc = imageSrc.replace(/\.png$/i, ".webp")
+
   return (
     <div
       ref={containerRef}
+      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className="relative mx-auto mt-12 w-full max-w-[1040px] [perspective:1100px] md:mt-16"
@@ -76,14 +87,19 @@ export function AppShowcaseTilt({ imageSrc, alt }: AppShowcaseTiltProps) {
         }
         className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#111113] shadow-[0_32px_96px_-22px_rgba(37,99,235,0.34),0_20px_50px_-20px_rgba(0,0,0,0.9)]"
       >
-        <img
-          src={imageSrc}
-          alt={alt}
-          width={2520}
-          height={1650}
-          className="block h-auto w-full select-none object-cover"
-          draggable={false}
-        />
+        <picture>
+          {webpSrc !== imageSrc && <source srcSet={webpSrc} type="image/webp" />}
+          <img
+            src={imageSrc}
+            alt={alt}
+            width={2520}
+            height={1650}
+            decoding="async"
+            fetchPriority="high"
+            className="block h-auto w-full select-none object-cover"
+            draggable={false}
+          />
+        </picture>
 
         {interactiveEnabled && (
           <motion.div
