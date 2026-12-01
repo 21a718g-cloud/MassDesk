@@ -3,8 +3,8 @@ export interface SiteConfig {
   taglineEn: string
   versionLabel: string
   platformLabel: string
-  githubRepoUrl: string | null
-  releaseDownloadUrl: string | null
+  githubRepoUrl: string
+  releaseDownloadUrl: string
   author: {
     name: string
     githubUrl: string

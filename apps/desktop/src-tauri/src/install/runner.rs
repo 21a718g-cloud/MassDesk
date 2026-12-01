@@ -5,11 +5,12 @@ use super::inventory::{
 use super::mount::{resolve_img_setup, MountError, VolumeMounter, WindowsVolumeMounter};
 use crate::catalog::{CatalogSnapshot, Media};
 use crate::contracts::{
-    DownloadPhase, InstallConflict, Inventory, Operation, OperationKind, ProcessOutcome,
-    ReconciliationSummary,
+    DownloadJob, DownloadPhase, InstallConflict, Inventory, Operation, OperationKind,
+    ProcessOutcome, ReconciliationSummary,
 };
 use crate::events::{
-    unix_timestamp_secs, EventBus, EVENT_INVENTORY_CHANGED, EVENT_OPERATION_CHANGED,
+    unix_timestamp_secs, EventBus, EVENT_INVENTORY_CHANGED, EVENT_JOB_CHANGED,
+    EVENT_OPERATION_CHANGED,
 };
 use crate::install::inventory::scan_system_inventory;
 use crate::storage::{cleanup_download_files, Database, DirectoryGuard, DownloadFile};
@@ -23,6 +24,7 @@ use tauri::AppHandle;
 pub trait InstallSink: Send + Sync {
     fn emit_operation(&self, op: &Operation);
     fn emit_inventory(&self, inv: &Inventory);
+    fn emit_job(&self, job: &DownloadJob);
 }
 
 #[derive(Default)]
@@ -31,6 +33,7 @@ pub struct NoopInstallSink;
 impl InstallSink for NoopInstallSink {
     fn emit_operation(&self, _op: &Operation) {}
     fn emit_inventory(&self, _inv: &Inventory) {}
+    fn emit_job(&self, _job: &DownloadJob) {}
 }
 
 pub struct TauriInstallSink {
@@ -53,6 +56,11 @@ impl InstallSink for TauriInstallSink {
     fn emit_inventory(&self, inv: &Inventory) {
         self.events
             .emit_main(&self.app, EVENT_INVENTORY_CHANGED, inv.clone());
+    }
+
+    fn emit_job(&self, job: &DownloadJob) {
+        self.events
+            .emit_main(&self.app, EVENT_JOB_CHANGED, job.clone());
     }
 }
 
@@ -175,15 +183,22 @@ impl Notifier for WindowsToastNotifier {
         use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
         let t = title
-            .replace('\'', "''")
             .replace('&', "&amp;")
-            .replace('<', "&lt;");
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+            .replace('\'', "''");
         let b = body
-            .replace('\'', "''")
             .replace('&', "&amp;")
-            .replace('<', "&lt;");
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+            .replace('\'', "''");
         let script = format!(
-            "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; \
+            "$aumidPath = 'HKCU:\\Software\\Classes\\AppUserModelId\\dev.massdesk.desktop'; \
+             if (-not (Test-Path $aumidPath)) {{ New-Item -Path $aumidPath -Force | Out-Null }}; \
+             New-ItemProperty -Path $aumidPath -Name 'DisplayName' -Value 'MassDesk' -PropertyType String -Force | Out-Null; \
+             [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; \
              [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null; \
              $xml = New-Object Windows.Data.Xml.Dom.XmlDocument; \
              $xml.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>{t}</text><text>{b}</text></binding></visual></toast>'); \
@@ -519,6 +534,87 @@ impl InstallManager {
         )
     }
 
+    pub fn reconcile_live_operations(&self) -> Result<ReconciliationSummary, InstallError> {
+        reconcile_with_parts(
+            &self.db,
+            &self.downloads_dir,
+            &self.registry,
+            &self.mounter,
+            &self.notifier,
+            &self.sink,
+            false,
+        )
+    }
+
+    pub fn has_pending_reconciliation(&self) -> bool {
+        let Ok(guard) = self.db.lock() else {
+            return false;
+        };
+        let has_awaiting_op = guard
+            .load_operations()
+            .map(|ops| {
+                ops.iter()
+                    .any(|op| op.kind == OperationKind::Install && op.awaiting_inventory)
+            })
+            .unwrap_or(false);
+        if has_awaiting_op {
+            return true;
+        }
+        guard
+            .load_download_jobs()
+            .map(|jobs| jobs.iter().any(|j| j.phase == DownloadPhase::Completed))
+            .unwrap_or(false)
+    }
+
+    pub fn needs_reconciliation_for_inventory(&self, inv: &Inventory) -> bool {
+        let Ok(guard) = self.db.lock() else {
+            return false;
+        };
+        let snapshot = guard.catalog().ok().and_then(|c| c.snapshot);
+        let ops = guard.load_operations().unwrap_or_default();
+        let active_op_jobs: HashSet<String> = ops
+            .iter()
+            .filter(|op| {
+                op.kind == OperationKind::Install
+                    && matches!(
+                        op.process_outcome,
+                        ProcessOutcome::Pending | ProcessOutcome::Running
+                    )
+            })
+            .filter_map(|op| op.job_id.clone())
+            .collect();
+
+        let op_ready = ops.iter().any(|op| {
+            op.kind == OperationKind::Install
+                && !op.installation_confirmed
+                && op
+                    .edition_id
+                    .as_deref()
+                    .zip(op.install_architecture)
+                    .is_some_and(|(ed_id, arch)| {
+                        is_edition_installed(ed_id, arch, inv, snapshot.as_ref())
+                    })
+        });
+        if op_ready {
+            return true;
+        }
+
+        guard
+            .load_download_jobs()
+            .unwrap_or_default()
+            .iter()
+            .any(|job| {
+                job.phase == DownloadPhase::Completed
+                    && !active_op_jobs.contains(&job.id)
+                    && is_edition_installed(
+                        &job.edition_id,
+                        job.install_architecture,
+                        inv,
+                        snapshot.as_ref(),
+                    )
+            })
+    }
+
     fn load_job(&self, job_id: &str) -> Result<crate::contracts::DownloadJob, InstallError> {
         let guard = self
             .db
@@ -559,6 +655,95 @@ pub fn reconcile_startup_operations(
         sink,
         true,
     )
+}
+
+fn reconcile_installed_job(
+    db: &Arc<Mutex<Database>>,
+    downloads_dir: &Path,
+    mounter: &Arc<dyn VolumeMounter>,
+    notifier: &Arc<dyn Notifier>,
+    sink: &Arc<dyn InstallSink>,
+    mount_map: &std::collections::HashMap<String, (String, String)>,
+    job_id: &str,
+    now: u64,
+    summary: &mut ReconciliationSummary,
+) {
+    let mut ready_to_clean = true;
+    if let Some((img_path_str, root_str)) = mount_map.get(job_id) {
+        let img_path = Path::new(img_path_str);
+        let mount_root = Path::new(root_str);
+        if mounter.is_volume_in_use(img_path, mount_root) {
+            ready_to_clean = false;
+            summary.warnings.push(format!(
+                "A imagem {img_path_str} ainda está em uso; será desmontada quando ficar livre."
+            ));
+        } else {
+            match mounter.dismount(img_path) {
+                Ok(()) => {
+                    if let Ok(guard) = db.lock() {
+                        let _ = guard.delete_mount_record(job_id);
+                    }
+                    summary.dismounted_images += 1;
+                }
+                Err(err) => {
+                    ready_to_clean = false;
+                    summary.warnings.push(err.to_string());
+                }
+            }
+        }
+    }
+
+    if !ready_to_clean {
+        return;
+    }
+
+    let maybe_job = db
+        .lock()
+        .ok()
+        .and_then(|g| g.get_download_job(job_id).ok().flatten());
+    let Some(mut job) = maybe_job else {
+        return;
+    };
+    if job.phase != DownloadPhase::Completed {
+        return;
+    }
+
+    let Ok(owned) = DownloadFile::new(&job.job_dir, &job.file_name) else {
+        return;
+    };
+    let part_owned =
+        DownloadFile::new(&job.job_dir, &format!("{}.part", job.file_name)).ok();
+    let mut files = vec![owned.clone()];
+    if let Some(p) = &part_owned {
+        files.push(p.clone());
+    }
+
+    let file_exists = downloads_dir
+        .join(&job.job_dir)
+        .join(&job.file_name)
+        .exists();
+    if file_exists && cleanup_download_files(downloads_dir, &files).is_err() {
+        return;
+    }
+
+    if let Ok(guard) = db.lock() {
+        if file_exists {
+            let _ = guard.remove_download_file(downloads_dir, &owned);
+            if let Some(p) = &part_owned {
+                let _ = guard.remove_download_file(downloads_dir, p);
+            }
+        }
+        job.phase = DownloadPhase::Cancelled;
+        job.downloaded_bytes = 0;
+        job.updated_at = now;
+        let _ = guard.save_download_job(&job);
+    }
+    sink.emit_job(&job);
+    summary.cleaned_jobs += 1;
+    notifier.notify_install_ready_for_activation(
+        "Instalação concluída",
+        "Podes ativar agora no MassDesk.",
+    );
 }
 
 fn reconcile_with_parts(
@@ -631,78 +816,18 @@ fn reconcile_with_parts(
         }
 
         if op.installation_confirmed {
-            if let Some(job_id) = op.job_id.clone() {
-                let mut ready_to_clean = true;
-                if let Some((img_path_str, root_str)) = mount_map.get(&job_id) {
-                    let img_path = Path::new(img_path_str);
-                    let mount_root = Path::new(root_str);
-                    if mounter.is_volume_in_use(img_path, mount_root) {
-                        ready_to_clean = false;
-                        summary.warnings.push(format!(
-                            "A imagem {img_path_str} ainda está em uso; será desmontada quando ficar livre."
-                        ));
-                    } else {
-                        match mounter.dismount(img_path) {
-                            Ok(()) => {
-                                if let Ok(guard) = db.lock() {
-                                    let _ = guard.delete_mount_record(&job_id);
-                                }
-                                summary.dismounted_images += 1;
-                            }
-                            Err(err) => {
-                                ready_to_clean = false;
-                                summary.warnings.push(err.to_string());
-                            }
-                        }
-                    }
-                }
-
-                if ready_to_clean {
-                    let maybe_job = db
-                        .lock()
-                        .ok()
-                        .and_then(|g| g.get_download_job(&job_id).ok().flatten());
-                    if let Some(mut job) = maybe_job {
-                        if job.phase == DownloadPhase::Completed {
-                            if let Ok(owned) = DownloadFile::new(&job.job_dir, &job.file_name) {
-                                let part_owned = DownloadFile::new(
-                                    &job.job_dir,
-                                    &format!("{}.part", job.file_name),
-                                )
-                                .ok();
-                                let mut files = vec![owned.clone()];
-                                if let Some(p) = &part_owned {
-                                    files.push(p.clone());
-                                }
-                                if downloads_dir
-                                    .join(&job.job_dir)
-                                    .join(&job.file_name)
-                                    .exists()
-                                {
-                                    if cleanup_download_files(downloads_dir, &files).is_ok() {
-                                        if let Ok(guard) = db.lock() {
-                                            let _ =
-                                                guard.remove_download_file(downloads_dir, &owned);
-                                            if let Some(p) = &part_owned {
-                                                let _ =
-                                                    guard.remove_download_file(downloads_dir, p);
-                                            }
-                                            job.phase = DownloadPhase::Cancelled;
-                                            job.downloaded_bytes = 0;
-                                            job.updated_at = now;
-                                            let _ = guard.save_download_job(&job);
-                                        }
-                                        summary.cleaned_jobs += 1;
-                                        notifier.notify_install_ready_for_activation(
-                                            "MassDesk — Instalação concluída",
-                                            "O Office terminou de instalar. Abra o MassDesk para concluir a ativação.",
-                                        );
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            if let Some(job_id) = op.job_id.as_deref() {
+                reconcile_installed_job(
+                    db,
+                    downloads_dir,
+                    mounter,
+                    notifier,
+                    sink,
+                    &mount_map,
+                    job_id,
+                    now,
+                    &mut summary,
+                );
             }
         }
 
@@ -712,6 +837,51 @@ fn reconcile_with_parts(
             }
             sink.emit_operation(op);
             summary.updated_operations += 1;
+        }
+    }
+
+    // Reconcile completed download jobs whose product was installed externally (e.g. running the .exe directly).
+    let active_op_jobs: HashSet<String> = operations
+        .iter()
+        .filter(|op| {
+            op.kind == OperationKind::Install
+                && matches!(
+                    op.process_outcome,
+                    ProcessOutcome::Pending | ProcessOutcome::Running
+                )
+        })
+        .filter_map(|op| op.job_id.clone())
+        .collect();
+
+    let completed_jobs: Vec<DownloadJob> = db
+        .lock()
+        .ok()
+        .and_then(|g| g.load_download_jobs().ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|job| {
+            job.phase == DownloadPhase::Completed && !active_op_jobs.contains(&job.id)
+        })
+        .collect();
+
+    for job in completed_jobs {
+        if is_edition_installed(
+            &job.edition_id,
+            job.install_architecture,
+            &inv,
+            snapshot.as_ref(),
+        ) {
+            reconcile_installed_job(
+                db,
+                downloads_dir,
+                mounter,
+                notifier,
+                sink,
+                &mount_map,
+                &job.id,
+                now,
+                &mut summary,
+            );
         }
     }
 

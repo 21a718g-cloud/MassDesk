@@ -89,7 +89,9 @@ fn start_with_ready_storage(
         }
         let _ = commands::run_catalog_refresh(&bg_app, &db, &events);
         if !mode.is_smoke() {
+            let mut last_products = None;
             if let Ok(inv) = install.scan_inventory() {
+                last_products = Some(inv.products.clone());
                 let diag = upstream.latest_diagnostic().ok().flatten();
                 events.emit_main(
                     &bg_app,
@@ -99,11 +101,44 @@ fn start_with_ready_storage(
             }
             if let Ok(diag) = upstream.diagnose() {
                 if let Ok(inv) = install.scan_inventory() {
+                    last_products = Some(inv.products.clone());
                     events.emit_main(
                         &bg_app,
                         events::EVENT_INVENTORY_CHANGED,
                         commands::correlate_inventory(inv, Some(&diag)),
                     );
+                }
+            }
+            // Re-run reconciliation once catalog is refreshed, in case startup ran before catalog existed.
+            let _ = install.reconcile_live_operations();
+
+            loop {
+                let interval = if install.has_pending_reconciliation() {
+                    std::time::Duration::from_secs(3)
+                } else {
+                    std::time::Duration::from_secs(12)
+                };
+                std::thread::sleep(interval);
+
+                let Ok(inv) = install.scan_inventory() else {
+                    continue;
+                };
+                let changed = last_products.as_ref() != Some(&inv.products);
+                if changed || install.needs_reconciliation_for_inventory(&inv) {
+                    let _ = install.reconcile_live_operations();
+                    last_products = Some(inv.products);
+                    if changed {
+                        if let Ok(diag) = upstream.diagnose() {
+                            if let Ok(fresh_inv) = install.scan_inventory() {
+                                last_products = Some(fresh_inv.products.clone());
+                                events.emit_main(
+                                    &bg_app,
+                                    events::EVENT_INVENTORY_CHANGED,
+                                    commands::correlate_inventory(fresh_inv, Some(&diag)),
+                                );
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -1,4 +1,3 @@
-import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AboutIconWall } from "@/components/sections/AboutIconWall"
 import { DownloadStage } from "@/components/sections/DownloadStage"
@@ -25,7 +24,6 @@ export function App({ initialLocale = "pt" }: { initialLocale?: Locale }) {
             <FaqSection />
           </main>
           <SiteFooter />
-          <Toaster position="bottom-center" />
         </div>
       </I18nProvider>
     </TooltipProvider>

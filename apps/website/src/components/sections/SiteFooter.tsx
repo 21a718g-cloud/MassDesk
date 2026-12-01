@@ -6,7 +6,6 @@ import {
   CaretDownIcon,
   GithubLogoIcon,
 } from "@phosphor-icons/react"
-import { toast } from "sonner"
 import { siteConfig } from "@/config/siteConfig"
 import { useLocale } from "@/lib/i18n"
 import { assetUrl } from "@/lib/utils"
@@ -29,16 +28,7 @@ export function SiteFooter() {
   ) => {
     if (link.action === "repo") {
       e.preventDefault()
-      if (siteConfig.githubRepoUrl) {
-        window.open(siteConfig.githubRepoUrl, "_blank", "noopener,noreferrer")
-      } else {
-        toast.info(t.hero.repoPendingTitle, {
-          description: t.hero.repoPendingDescription,
-        })
-        document.getElementById("download")?.scrollIntoView({
-          behavior: reduceMotion ? "auto" : "smooth",
-        })
-      }
+      window.open(siteConfig.githubRepoUrl, "_blank", "noopener,noreferrer")
       return
     }
     if (!link.external && link.href.startsWith("#")) {
@@ -135,20 +125,6 @@ export function SiteFooter() {
                 </details>
               ))}
             </div>
-          </div>
-
-          {/* Bottom Hairline Bar */}
-          <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-white/[0.06] pt-6 text-xs text-[#8E919B] sm:flex-row sm:items-center">
-            <p>{t.footer.tagline}</p>
-            <a
-              href={siteConfig.author.githubUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex cursor-pointer items-center gap-1.5 text-[#9CA3AF] transition-colors hover:text-[#F0F1F7]"
-            >
-              <span>github.com/{siteConfig.author.name}</span>
-              <ArrowSquareOutIcon className="size-3" />
-            </a>
           </div>
         </div>
       </footer>

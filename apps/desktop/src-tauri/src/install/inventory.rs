@@ -470,19 +470,88 @@ pub fn scan_system_inventory(catalog: Option<&CatalogSnapshot>, observed_at: u64
     scan_inventory_with(&WindowsRegistryReader, catalog, observed_at)
 }
 
+fn is_project_obs(prod: &ProductObservation) -> bool {
+    prod.product_id.to_ascii_lowercase().contains("project")
+        || prod
+            .sku
+            .as_deref()
+            .is_some_and(|s| s.to_ascii_lowercase().contains("project"))
+}
+
+fn is_visio_obs(prod: &ProductObservation) -> bool {
+    prod.product_id.to_ascii_lowercase().contains("visio")
+        || prod
+            .sku
+            .as_deref()
+            .is_some_and(|s| s.to_ascii_lowercase().contains("visio"))
+}
+
 /// Applies the latest CAS diagnostic license observations onto a raw registry inventory.
 pub fn correlate_inventory(mut inv: Inventory, diag: Option<&DiagnosticObservation>) -> Inventory {
     let Some(d) = diag else {
         return inv;
     };
-    let office_lic = if d.method_evidence.ohook_detected {
+    let office_refs: Vec<_> = d
+        .installations
+        .iter()
+        .filter(|r| r.product_family == "office")
+        .collect();
+
+    let fallback_lic = if d.method_evidence.ohook_detected {
         Observation::Confirmed
     } else {
         d.office_license
     };
+
     for prod in &mut inv.products {
-        if prod.installation == Observation::Confirmed {
-            prod.license = office_lic;
+        if prod.installation != Observation::Confirmed {
+            continue;
+        }
+        if office_refs.is_empty() {
+            prod.license = fallback_lic;
+            continue;
+        }
+
+        let matching: Vec<_> = if is_project_obs(prod) {
+            office_refs
+                .iter()
+                .copied()
+                .filter(|r| r.name.to_ascii_lowercase().contains("project"))
+                .collect()
+        } else if is_visio_obs(prod) {
+            office_refs
+                .iter()
+                .copied()
+                .filter(|r| r.name.to_ascii_lowercase().contains("visio"))
+                .collect()
+        } else {
+            office_refs
+                .iter()
+                .copied()
+                .filter(|r| {
+                    let lower = r.name.to_ascii_lowercase();
+                    !lower.contains("project") && !lower.contains("visio")
+                })
+                .collect()
+        };
+
+        if matching.is_empty() {
+            // Product was not present in the diagnostic (e.g. installed after last scan);
+            // never inherit Confirmed from another Office product.
+            prod.license = Observation::Unknown;
+        } else if d.method_evidence.ohook_detected
+            || matching
+                .iter()
+                .any(|r| r.reported_license == Observation::Confirmed)
+        {
+            prod.license = Observation::Confirmed;
+        } else if matching
+            .iter()
+            .any(|r| r.reported_license == Observation::Absent)
+        {
+            prod.license = Observation::Absent;
+        } else {
+            prod.license = Observation::Unknown;
         }
     }
     inv

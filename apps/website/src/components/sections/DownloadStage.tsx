@@ -1,10 +1,4 @@
-import { useState } from "react";
-import {
-  DownloadSimpleIcon,
-  GithubLogoIcon,
-  InfoIcon,
-} from "@phosphor-icons/react";
-import { toast } from "sonner";
+import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/siteConfig";
 import { useLocale } from "@/lib/i18n";
@@ -32,26 +26,6 @@ const SUBTLE_PRODUCT_TILES = [
 
 export function DownloadStage() {
   const { t } = useLocale();
-  const [showPendingNotice, setShowPendingNotice] = useState(false);
-
-  const handleDownloadClick = () => {
-    if (siteConfig.releaseDownloadUrl) {
-      window.location.assign(siteConfig.releaseDownloadUrl);
-      return;
-    }
-    setShowPendingNotice(true);
-  };
-
-  const handleGitHubClick = () => {
-    if (siteConfig.githubRepoUrl) {
-      window.open(siteConfig.githubRepoUrl, "_blank", "noopener,noreferrer");
-      return;
-    }
-    setShowPendingNotice(true);
-    toast.info(t.hero.repoPendingTitle, {
-      description: t.hero.repoPendingDescription,
-    });
-  };
 
   return (
     <section
@@ -106,37 +80,16 @@ export function DownloadStage() {
 
         {/* Actions */}
         <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
-          {siteConfig.releaseDownloadUrl ? (
-            <Button
-              asChild
-              className="press-feedback h-12 w-full cursor-pointer rounded-xl bg-[#FAFAFA] px-7 text-[15px] font-semibold text-[#111113] shadow-[0_12px_32px_-12px_rgba(56,189,248,0.4)] hover:bg-white sm:w-auto"
-            >
-              <a href={siteConfig.releaseDownloadUrl} download="MassDesk.exe">
-                <DownloadSimpleIcon weight="bold" className="size-4.5" />
-                {t.download.primaryButton}
-              </a>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              onClick={handleDownloadClick}
-              className="press-feedback h-12 w-full cursor-pointer rounded-xl bg-[#FAFAFA] px-7 text-[15px] font-semibold text-[#111113] shadow-[0_12px_32px_-12px_rgba(56,189,248,0.4)] hover:bg-white sm:w-auto"
-            >
+          <Button
+            asChild
+            className="press-feedback h-12 w-full cursor-pointer rounded-xl bg-[#FAFAFA] px-7 text-[15px] font-semibold text-[#111113] shadow-[0_12px_32px_-12px_rgba(56,189,248,0.4)] hover:bg-white sm:w-auto"
+          >
+            <a href={siteConfig.releaseDownloadUrl} download="MassDesk.exe">
               <DownloadSimpleIcon weight="bold" className="size-4.5" />
               {t.download.primaryButton}
-            </Button>
-          )}
+            </a>
+          </Button>
         </div>
-
-        {showPendingNotice && (
-          <div
-            role="status"
-            className="mt-6 flex max-w-[520px] items-start gap-2.5 rounded-xl border border-white/12 bg-[#14151a] p-4 text-left text-xs leading-relaxed text-[#D0D1D7]"
-          >
-            <InfoIcon className="mt-0.5 size-4 shrink-0 text-[#38BDF8]" />
-            <span>{t.download.inlineNotice}</span>
-          </div>
-        )}
       </div>
     </section>
   );

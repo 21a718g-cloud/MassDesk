@@ -569,3 +569,144 @@ fn normalizes_windows_11_product_name_and_prefers_office_365_for_o365_sku() {
         .iter()
         .all(|p| p.license == Observation::Confirmed));
 }
+
+#[test]
+fn manual_external_install_reconciles_completed_job_cleans_and_notifies() {
+    let temp = TempDirGuard::new("manual-install");
+    let paths = resolve_app_paths(Some(&temp.path), None).unwrap();
+    fs::create_dir_all(&paths.data_dir).unwrap();
+    fs::create_dir_all(&paths.downloads_dir).unwrap();
+    let mut db = Database::open(&paths.data_dir.join("massdesk.sqlite3")).unwrap();
+    let snapshot = test_catalog();
+    db.save_refresh(RefreshUpdate::Accepted(snapshot.clone()), 100)
+        .unwrap();
+    let db = Arc::new(Mutex::new(db));
+
+    let job = completed_job(
+        &db,
+        &paths.downloads_dir,
+        &snapshot,
+        "j-manual",
+        "v-exe",
+        InstallArchitecture::X64,
+        "OfficeSetup.exe",
+    );
+
+    let reg = Arc::new(Mutex::new(MockRegistryReader::default()));
+    let mounter = Arc::new(MockVolumeMounter::default());
+    let runner = Arc::new(MockProcessRunner::default());
+    let notifier = Arc::new(MockNotifier::default());
+
+    let mgr = InstallManager::with_adapters(
+        Arc::clone(&db),
+        paths.downloads_dir.clone(),
+        reg.clone(),
+        mounter,
+        runner,
+        notifier.clone(),
+    );
+
+    assert!(mgr.has_pending_reconciliation());
+    let initial_inv = mgr.scan_inventory().unwrap();
+    assert!(!mgr.needs_reconciliation_for_inventory(&initial_inv));
+
+    // User runs OfficeSetup.exe manually outside MassDesk (no Operation row exists).
+    {
+        let mut r = reg.lock().unwrap();
+        r.set_c2r("ProductReleaseIds", "ProPlus2024Retail");
+        r.set_c2r("Platform", "x64");
+    }
+
+    let updated_inv = mgr.scan_inventory().unwrap();
+    assert!(mgr.needs_reconciliation_for_inventory(&updated_inv));
+
+    let summary = mgr.reconcile_live_operations().unwrap();
+    assert_eq!(summary.cleaned_jobs, 1);
+    assert!(!paths
+        .downloads_dir
+        .join(&job.job_dir)
+        .join(&job.file_name)
+        .exists());
+    assert_eq!(notifier.messages().len(), 1);
+    let refreshed_job = db
+        .lock()
+        .unwrap()
+        .get_download_job(&job.id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(refreshed_job.phase, DownloadPhase::Cancelled);
+    assert!(!mgr.has_pending_reconciliation());
+}
+
+#[test]
+fn correlate_inventory_does_not_mark_newly_installed_project_activated_from_stale_o365_diagnostic() {
+    let mut catalog = test_catalog();
+    catalog.products.insert(
+        "project-2024".into(),
+        Product {
+            id: "project-2024".into(),
+            family: "Project".into(),
+            generation: "2024".into(),
+        },
+    );
+    catalog.editions.insert(
+        "project-2024-pro".into(),
+        Edition {
+            id: "project-2024-pro".into(),
+            product_id: "project-2024".into(),
+            sku: "ProjectProRetail".into(),
+            channel: "Current".into(),
+            included_apps: vec!["Project".into()],
+            locales: BTreeSet::from(["pt-pt".into()]),
+        },
+    );
+
+    let mut reg = MockRegistryReader::default();
+    reg.set_c2r("ProductReleaseIds", "ProPlus2024Retail,ProjectProRetail");
+    reg.set_c2r("Platform", "x64");
+
+    let inv = scan_inventory_with(&reg, Some(&catalog), 1_700_000_200);
+    let diag = DiagnosticObservation {
+        id: "diag-old-o365".into(),
+        artifact_id: "cas-powershell".into(),
+        commit: "5d2f48b18af15719a289c3de860af87ce2063838".into(),
+        adapter_version: 1,
+        process_outcome: ProcessOutcome::Exited,
+        exit_code: Some(0),
+        overall_license: Observation::Confirmed,
+        windows_license: Observation::Confirmed,
+        office_license: Observation::Confirmed,
+        method_evidence: DiagnosticMethodEvidence {
+            ohook_detected: true,
+            hwid_detected: true,
+            vnext_detected: false,
+            notes: vec![],
+        },
+        installations: vec![massdesk_core::contracts::DiagnosticInstallationRef {
+            name: "Office 24, ProPlus2024R_Grace edition".into(),
+            architecture: None,
+            reported_license: Observation::Absent,
+            raw_status: Some("Grace".into()),
+            product_family: "office".into(),
+        }],
+        warnings: vec![],
+        observed_at: 1_700_000_000,
+        report_ref: "reports/cas.txt".into(),
+        raw_excerpt: None,
+    };
+
+    let correlated = correlate_inventory(inv, Some(&diag));
+    let office = correlated
+        .products
+        .iter()
+        .find(|p| p.product_id == "office-2024")
+        .unwrap();
+    let project = correlated
+        .products
+        .iter()
+        .find(|p| p.product_id == "project-2024")
+        .unwrap();
+
+    assert_eq!(office.license, Observation::Confirmed);
+    assert_eq!(project.license, Observation::Unknown);
+}

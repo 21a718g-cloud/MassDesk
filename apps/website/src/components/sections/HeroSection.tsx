@@ -1,6 +1,5 @@
 import { useReducedMotion } from "motion/react"
 import { GithubLogoIcon, WindowsLogoIcon } from "@phosphor-icons/react"
-import { toast } from "sonner"
 import { BlurFade } from "@/components/ui/blur-fade"
 import { Button } from "@/components/ui/button"
 import { Dither } from "@/components/ui/dither"
@@ -22,13 +21,7 @@ export function HeroSection() {
   }
 
   const handleGitHubClick = () => {
-    if (siteConfig.githubRepoUrl) {
-      window.open(siteConfig.githubRepoUrl, "_blank", "noopener,noreferrer")
-      return
-    }
-    toast.info(t.hero.repoPendingTitle, {
-      description: t.hero.repoPendingDescription,
-    })
+    window.open(siteConfig.githubRepoUrl, "_blank", "noopener,noreferrer")
   }
 
   return (

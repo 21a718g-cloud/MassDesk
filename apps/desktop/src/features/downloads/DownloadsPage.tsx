@@ -23,7 +23,6 @@ import {
 } from "@/components/ui/card"
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
@@ -304,11 +303,6 @@ export default function DownloadsPage() {
             <EmptyTitle>{t("downloads.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("downloads.emptyDescription")}</EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>
-            <Button asChild>
-              <Link to="/catalog">{t("downloads.openCatalog")}</Link>
-            </Button>
-          </EmptyContent>
         </Empty>
       )}
 

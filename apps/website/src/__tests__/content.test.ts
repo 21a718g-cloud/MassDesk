@@ -35,8 +35,8 @@ describe("siteContent & siteConfig integrity", () => {
 
     expect(siteContent.pt.sources.points).toHaveLength(4)
     expect(siteContent.en.sources.points).toHaveLength(4)
-    expect(siteContent.pt.faq.items).toHaveLength(6)
-    expect(siteContent.en.faq.items).toHaveLength(6)
+    expect(siteContent.pt.faq.items).toHaveLength(5)
+    expect(siteContent.en.faq.items).toHaveLength(5)
   })
 
   it("contains zero em-dashes, middle-dots, non-empty strings, and zero AI slop patterns", () => {

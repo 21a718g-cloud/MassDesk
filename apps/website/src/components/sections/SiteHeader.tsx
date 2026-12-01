@@ -8,7 +8,6 @@ import {
   ListIcon,
   XIcon,
 } from "@phosphor-icons/react"
-import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -24,7 +23,9 @@ import { cn } from "@/lib/utils"
 export function SiteHeader() {
   const { locale, toggleLocale, t } = useLocale()
   const reduceMotion = useReducedMotion()
-  const [pinned, setPinned] = useState(false)
+  const [pinned, setPinned] = useState(() =>
+    typeof window !== "undefined" ? window.scrollY > 48 : false
+  )
   const [activeSection, setActiveSection] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [linksOpen, setLinksOpen] = useState(false)
@@ -130,14 +131,7 @@ export function SiteHeader() {
   }) => {
     setMobileOpen(false)
     if (item.action === "repo") {
-      if (siteConfig.githubRepoUrl) {
-        window.open(siteConfig.githubRepoUrl, "_blank", "noopener,noreferrer")
-      } else {
-        toast.info(t.hero.repoPendingTitle, {
-          description: t.hero.repoPendingDescription,
-        })
-        scrollToSection("#download")
-      }
+      window.open(siteConfig.githubRepoUrl, "_blank", "noopener,noreferrer")
       return
     }
     if (item.external) {
@@ -157,6 +151,7 @@ export function SiteHeader() {
       )}
       <motion.div
         data-state={pinned ? "pinned" : "top"}
+        initial={false}
         animate={
           pinned
             ? {

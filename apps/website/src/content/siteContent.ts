@@ -61,8 +61,6 @@ export interface SiteCopy {
     secondaryCta: string;
     showcaseImageSrc: string;
     showcaseAlt: string;
-    repoPendingTitle: string;
-    repoPendingDescription: string;
   };
   about: {
     title: string;
@@ -84,9 +82,6 @@ export interface SiteCopy {
     title: string;
     subtitle: string;
     primaryButton: string;
-    pendingToastTitle: string;
-    pendingToastDescription: string;
-    inlineNotice: string;
   };
   faq: {
     title: string;
@@ -150,15 +145,12 @@ export const siteContent: Record<Locale, SiteCopy> = {
     hero: {
       title: "Office e Windows, sem complicação.",
       subtitle:
-        "Descarrega o instalador oficial, lança a configuração da Microsoft e ativa o Office ou o Windows na mesma janela.",
+        "Descarrega, instala e ativa o Office ou o Windows tudo na mesma aplicação.",
       primaryCta: "Transferir para Windows",
       secondaryCta: "Ver no GitHub",
       showcaseImageSrc: assetUrl("showcase/massdesk-catalog-dark-pt.png"),
       showcaseAlt:
         "Janela da aplicação MassDesk em português com o catálogo Office 365 e barra lateral escura.",
-      repoPendingTitle: "Repositório em preparação",
-      repoPendingDescription:
-        "A aplicação portátil ainda está a ser finalizada. O link do GitHub fica disponível antes da primeira versão.",
     },
     about: {
       title: "O que é o MassDesk?",
@@ -245,11 +237,6 @@ export const siteContent: Record<Locale, SiteCopy> = {
       subtitle:
         "Executável direto para Windows 10 e 11. Sem instalação: abre o MassDesk.exe a partir de Transferências.",
       primaryButton: "Transferir o executável",
-      pendingToastTitle: "Aplicação em desenvolvimento",
-      pendingToastDescription:
-        "Este é o protótipo de pré-lançamento. O ficheiro MassDesk.exe ficará disponível aqui na primeira versão.",
-      inlineNotice:
-        "O MassDesk ainda está em construção. Assim que a primeira versão sair, este botão transfere o executável.",
     },
     faq: {
       title: "Perguntas frequentes",
@@ -273,12 +260,6 @@ export const siteContent: Record<Locale, SiteCopy> = {
             "Descarregar e instalar o Office (suites, Visio e Project), ativar o Office e o Windows, e verificar o estado da ativação.",
         },
         {
-          id: "existing",
-          question: "Funciona se já tiver o Office instalado?",
-          answer:
-            "Sim. A aplicação deteta instalações existentes no computador, mesmo que tenham sido feitas fora do MassDesk.",
-        },
-        {
           id: "activate-flow",
           question: "O que acontece quando clico em Ativar?",
           answer:
@@ -298,7 +279,7 @@ export const siteContent: Record<Locale, SiteCopy> = {
         "Aplicação portátil para Windows que reúne instaladores oficiais da Microsoft e ferramentas do Massgrave numa única interface.",
       madeByLabel: "Criado por",
       tagline:
-        "Gratuito e de código aberto. Sem afiliação oficial com a Microsoft ou o Massgrave.",
+        "Gratuito e de código aberto. Sem afiliação com a Microsoft ou o Massgrave.",
       columns: [
         {
           title: "Navegar",
@@ -390,7 +371,7 @@ export const siteContent: Record<Locale, SiteCopy> = {
         },
         {
           title: "MassDesk GitHub",
-          description: "Open-source app code (coming soon).",
+          description: "app code.",
           href: "#download",
           action: "repo",
         },
@@ -403,15 +384,12 @@ export const siteContent: Record<Locale, SiteCopy> = {
     hero: {
       title: "Office and Windows, made simple.",
       subtitle:
-        "Download the official installer, launch Microsoft setup, and activate Office or Windows in the same window.",
+        "Download , setup, and activate Office or Windows in the same window.",
       primaryCta: "Download for Windows",
       secondaryCta: "View on GitHub",
       showcaseImageSrc: assetUrl("showcase/massdesk-catalog-dark-en.png"),
       showcaseAlt:
         "MassDesk application window in English showing the Office 365 catalog and dark sidebar.",
-      repoPendingTitle: "Repository coming soon",
-      repoPendingDescription:
-        "The portable app is still being finalized. The GitHub link will be available before the first release.",
     },
     about: {
       title: "What is MassDesk?",
@@ -498,11 +476,6 @@ export const siteContent: Record<Locale, SiteCopy> = {
       subtitle:
         "Direct executable for Windows 10 and 11. No installation needed: open MassDesk.exe straight from Downloads.",
       primaryButton: "Download executable",
-      pendingToastTitle: "App in development",
-      pendingToastDescription:
-        "This is the pre-release prototype. MassDesk.exe will be available here on the first release.",
-      inlineNotice:
-        "MassDesk is still under construction. As soon as the first version ships, this button downloads the executable.",
     },
     faq: {
       title: "Frequently asked questions",
@@ -526,12 +499,6 @@ export const siteContent: Record<Locale, SiteCopy> = {
             "Download and install Office (suites, Visio, and Project), activate Office and Windows, and check activation status.",
         },
         {
-          id: "existing",
-          question: "Does it work if Office is already installed?",
-          answer:
-            "Yes. The app detects existing installations on the computer, even if they were installed outside MassDesk.",
-        },
-        {
           id: "activate-flow",
           question: "What happens when I click Activate?",
           answer:
@@ -551,7 +518,7 @@ export const siteContent: Record<Locale, SiteCopy> = {
         "Portable Windows app bringing official Microsoft installers and Massgrave tools together in one interface.",
       madeByLabel: "Built by",
       tagline:
-        "Free and open source. No official affiliation with Microsoft or Massgrave.",
+        "Free and open source. No affiliation with Microsoft or Massgrave.",
       columns: [
         {
           title: "Navigate",
