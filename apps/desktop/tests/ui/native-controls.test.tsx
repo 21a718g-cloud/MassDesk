@@ -6,6 +6,15 @@ import { installedProduct, makeMultiVersionCatalog } from "./catalog-fixtures"
 import type { Change, Inventory } from "@/lib/contracts"
 
 describe("Desktop controls", () => {
+  it("starts advanced options closed with no repeated selection or installer label", async () => {
+    render(<AppRoot client={createMockClient()} initialRoute="/product/office-2024" />)
+    const trigger = await screen.findByRole("button", { name: /Opções avançadas/ }, { timeout: 5000 })
+    expect(trigger).toHaveAccessibleName("Opções avançadas")
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+    expect(screen.queryByText("Tipo de ficheiro")).not.toBeInTheDocument()
+    expect(screen.queryByText("Instalador Microsoft")).not.toBeInTheDocument()
+  })
+
   it("rechecks compatibility when the installed products change", async () => {
     let updateInventory: ((event: Change<Inventory>) => void) | undefined
     let installed = true
@@ -49,7 +58,8 @@ describe("Desktop controls", () => {
     })
     render(<AppRoot client={client} initialRoute="/product/office-2024" />)
     await waitFor(() => expect(client.checkSelectionConflict).toHaveBeenCalledWith("office-2024-proplus", "x86"))
-    expect(await screen.findByRole("button", { name: /Opções avançadas.*32 bits/ })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole("button", { name: "Opções avançadas", exact: true }))
+    expect(screen.getByRole("radio", { name: /32 bits/ })).toBeChecked()
   })
 
   it("keeps internal links clickable without native URL dragging", async () => {
@@ -63,6 +73,8 @@ describe("Desktop controls", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Opções avançadas/ }, { timeout: 5000 }))
     expect(screen.queryByRole("combobox", { name: "Edição" })).not.toBeInTheDocument()
     expect(screen.queryByRole("combobox", { name: "Idioma" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument()
+    expect(screen.getByText("Instalador online (.exe)")).toBeInTheDocument()
     expect(screen.getAllByText("Visio Professional").length).toBeGreaterThan(0)
     expect(screen.getByText("Portuguese (Portugal)")).toBeInTheDocument()
   })

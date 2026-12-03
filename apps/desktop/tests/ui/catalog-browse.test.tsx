@@ -19,14 +19,18 @@ describe("Browsing product families", () => {
     expect(screen.getByRole("button", { name: "Atualizar catálogo" })).toBeEnabled()
   })
 
-  it("opens Office 365 from the highlight and hides it during search", async () => {
+  it("keeps the Office 365 highlight visible while searching and filtering", async () => {
     const user = userEvent.setup()
     const client = createMockClient({ getCatalog: vi.fn(async () => makeMultiVersionCatalog()) })
     render(<AppRoot client={client} initialRoute="/catalog" />)
-    const highlight = await screen.findByRole("region", { name: "Aplicações de produtividade" }, { timeout: 5000 })
+    const highlight = await screen.findByRole("region", { name: "Office 365", exact: true }, { timeout: 5000 })
     expect(within(highlight).getByRole("link", { name: "Ver Office 365" })).toHaveAttribute("href", "/product/office/365")
     await user.type(screen.getByRole("searchbox", { name: "Pesquisar produtos" }), "Visio")
-    expect(screen.queryByRole("region", { name: "Aplicações de produtividade" })).not.toBeInTheDocument()
+    expect(highlight).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Aplicações", exact: true }))
+    expect(highlight).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Pacotes Office", exact: true }))
+    expect(highlight).toBeVisible()
   })
 
   it("keeps search and filters when returning through the sidebar", async () => {
@@ -67,11 +71,11 @@ describe("Browsing product families", () => {
 
     await screen.findByRole("group", { name: "Tipo de produto" }, { timeout: 5000 })
     expect(screen.getAllByRole("heading", { name: "Office", exact: true })).toHaveLength(1)
-    const card = screen.getByRole("link", { name: "Office", exact: true })
+    const card = screen.getByRole("article", { name: "Office", exact: true })
     expect(within(card).getByText("Instalado")).toBeInTheDocument()
     expect(within(card).getByText("Office 2021")).toBeInTheDocument()
     expect(screen.queryByText(/Professional Plus/)).not.toBeInTheDocument()
-    await user.click(card)
+    await user.click(within(card).getByRole("link", { name: "Office", exact: true }))
     expect(await screen.findByRole("heading", { name: "Office 2021" })).toBeInTheDocument()
     expect(screen.getByRole("radio", { name: "2021", exact: true })).toBeChecked()
   })

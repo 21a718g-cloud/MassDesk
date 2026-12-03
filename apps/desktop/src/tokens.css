@@ -332,12 +332,6 @@ h2 {
   z-index: 1;
 }
 
-.feature-copy > span {
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.85;
-}
-
 .feature-copy h2 {
   font-size: 40px;
   letter-spacing: -0.03em;
@@ -425,12 +419,6 @@ h2 {
 }
 
 .catalog-product-link {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  border-radius: 12px;
   text-decoration: none;
 }
 
@@ -459,36 +447,35 @@ h2 {
   outline: none;
 }
 
-.catalog-transfers {
-  position: relative;
-  z-index: 1;
+.catalog-product-heading {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-inline: 16px;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
-
-.catalog-transfers-title {
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-
-.catalog-transfer {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 28px;
-  border-radius: 4px;
+  gap: 12px;
+}
+
+.catalog-product-heading > [data-slot="card-title"] {
+  min-width: 0;
+}
+
+.catalog-statuses {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
+  max-width: 60%;
+}
+
+.catalog-status {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
   text-decoration: none;
 }
 
-.catalog-transfer:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.catalog-status:hover [data-slot="badge"] {
+  background: var(--secondary);
 }
 
 .catalog-product-card h2 {
@@ -777,7 +764,7 @@ h2 {
 .advanced-trigger {
   width: 100%;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 16px;
+  grid-template-columns: minmax(0, 1fr) 16px;
   align-items: center;
   gap: 16px;
   text-align: start;
@@ -802,19 +789,6 @@ h2 {
 .advanced-caret {
   width: 16px;
   height: 16px;
-}
-
-.advanced-summary {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  column-gap: 14px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-
-.advanced-summary > span:last-child {
-  white-space: nowrap;
 }
 
 .advanced-trigger[data-state="open"] .advanced-caret {
@@ -1396,18 +1370,6 @@ h2 {
   .advanced-content,
   .activation-grid {
     grid-template-columns: 1fr;
-  }
-  .advanced-trigger {
-    grid-template-columns: minmax(0, 1fr) 16px;
-    gap: 8px 12px;
-  }
-  .advanced-summary {
-    grid-column: 1;
-    justify-content: flex-start;
-  }
-  .advanced-caret {
-    grid-column: 2;
-    grid-row: 1 / 3;
   }
   .detail-banner {
     padding: 22px;

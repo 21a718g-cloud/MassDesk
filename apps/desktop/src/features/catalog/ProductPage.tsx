@@ -404,7 +404,9 @@ export default function ProductPage() {
             <fieldset className="version-choice" ref={versionChoice}>
               <legend>{t("detail.version")}</legend>
               <div className="version-options">
-                {versions.map((version) => (
+                {versions.length === 1 ? (
+                  <p className="choice-value">{product.year}</p>
+                ) : versions.map((version) => (
                   <label key={version.id} className="version-option">
                     <input
                       type="radio"
@@ -429,18 +431,12 @@ export default function ProductPage() {
           </div>
 
           {!isInstalled && (
-            <Collapsible className="advanced-options">
+            <Collapsible className="advanced-options" defaultOpen={false}>
               <CollapsibleTrigger asChild>
                 <button className="advanced-trigger">
                   <span className="advanced-title">
                     <SlidersHorizontalIcon aria-hidden="true" />
                     {t("detail.advancedOptions")}
-                  </span>
-                  <span className="advanced-summary">
-                    <span>{currentEditionLabel}</span>
-                    <span>
-                      {effectiveArch === "x64" ? "64 bits" : "32 bits"} · .{selectedMedia === "offline" ? "img" : "exe"}
-                    </span>
                   </span>
                   <CaretDownIcon className="advanced-caret" aria-hidden="true" />
                 </button>
@@ -455,45 +451,53 @@ export default function ProductPage() {
                   />
                   <fieldset className="architecture-choice">
                     <legend>{t("detail.architecture")}</legend>
-                    <div className="architecture-options">
-                      {archOptions.map(([value, label]) => (
-                        <label key={value}>
-                          <input
-                            type="radio"
-                            name="architecture"
-                            value={value}
-                            checked={effectiveArch === value}
-                            onChange={() => setArch(value as InstallArchitecture)}
-                          />
-                          <span>{label}</span>
-                        </label>
-                      ))}
-                    </div>
+                    {archOptions.length === 1 ? (
+                      <p className="choice-value">{archOptions[0][1]}</p>
+                    ) : (
+                      <div className="architecture-options">
+                        {archOptions.map(([value, label]) => (
+                          <label key={value}>
+                            <input
+                              type="radio"
+                              name="architecture"
+                              value={value}
+                              checked={effectiveArch === value}
+                              onChange={() => setArch(value as InstallArchitecture)}
+                            />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
                   </fieldset>
                   <fieldset className="media-choice">
                     <legend>{t("detail.fileType")}</legend>
-                    <div className="media-options">
-                      {mediaOptions.map(([value, label]) => (
-                        <label key={value}>
-                          <input
-                            type="radio"
-                            name="media"
-                            value={value}
-                            checked={selectedMedia === value}
-                            onChange={() => setMedia(value as Media)}
-                          />
-                          <span className="media-option-body">
-                            {value === "online" ? (
-                              <CloudArrowDownIcon aria-hidden="true" />
-                            ) : (
-                              <DiscIcon aria-hidden="true" />
-                            )}
-                            <span>{label}</span>
-                            <CheckIcon className="media-selected" aria-hidden="true" />
-                          </span>
-                        </label>
-                      ))}
-                    </div>
+                    {mediaOptions.length === 1 ? (
+                      <p className="choice-value">{mediaOptions[0][1]}</p>
+                    ) : (
+                      <div className="media-options">
+                        {mediaOptions.map(([value, label]) => (
+                          <label key={value}>
+                            <input
+                              type="radio"
+                              name="media"
+                              value={value}
+                              checked={selectedMedia === value}
+                              onChange={() => setMedia(value as Media)}
+                            />
+                            <span className="media-option-body">
+                              {value === "online" ? (
+                                <CloudArrowDownIcon aria-hidden="true" />
+                              ) : (
+                                <DiscIcon aria-hidden="true" />
+                              )}
+                              <span>{label}</span>
+                              <CheckIcon className="media-selected" aria-hidden="true" />
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
                   </fieldset>
                 </div>
               </CollapsibleContent>

@@ -39,7 +39,6 @@ export default function SettingsPage() {
       <div className="intro">
         <div>
           <h1>{t("settings.title")}</h1>
-          <p>{t("settings.subtitle")}</p>
         </div>
       </div>
 

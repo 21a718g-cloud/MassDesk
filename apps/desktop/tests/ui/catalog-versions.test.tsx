@@ -81,9 +81,9 @@ describe("Product version selection", () => {
     await user.click(screen.getByRole("radio", { name: /32 bits/ }))
     await user.click(screen.getByRole("radio", { name: "2021", exact: true }))
 
-    expect(
-      await screen.findByRole("button", { name: /Opções avançadas.*32 bits.*img/ }),
-    ).toBeInTheDocument()
+    await user.click(await screen.findByRole("button", { name: "Opções avançadas", exact: true }))
+    expect(screen.getByRole("radio", { name: /32 bits/ })).toBeChecked()
+    expect(screen.getByRole("radio", { name: /Imagem offline/ })).toBeChecked()
     await user.click(screen.getByRole("button", { name: "Descarregar", exact: true }))
     expect(client.startDownload).toHaveBeenCalledWith("office/2021/v-offline-pt-dual", "x86")
   })
@@ -100,10 +100,10 @@ describe("Product version selection", () => {
     await user.click(screen.getByRole("radio", { name: /Imagem offline/ }))
     await user.click(screen.getByRole("radio", { name: "365", exact: true }))
 
-    expect(
-      await screen.findByRole("button", { name: /Opções avançadas.*64 bits.*exe/ }),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /Opções avançadas.*img/ })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole("button", { name: "Opções avançadas", exact: true }))
+    expect(screen.getByText("64 bits (x64)")).toBeInTheDocument()
+    expect(screen.getByText("Instalador online (.exe)")).toBeInTheDocument()
+    expect(screen.queryByRole("radio", { name: /Imagem offline/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Descarregar", exact: true }))
     expect(client.startDownload).toHaveBeenCalledWith("office/365/v-online-pt-x64", "x64")
   })

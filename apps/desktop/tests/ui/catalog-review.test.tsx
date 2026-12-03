@@ -45,9 +45,9 @@ describe("Catalog edge cases", () => {
     await user.click(screen.getByRole("radio", { name: "365", exact: true }))
 
     expect(await screen.findByRole("heading", { name: "Office 365" })).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: /Opções avançadas.*32 bits.*img/ }),
-    ).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Opções avançadas", exact: true }))
+    expect(screen.getByRole("radio", { name: /32 bits/ })).toBeChecked()
+    expect(screen.getByRole("radio", { name: /Imagem offline/ })).toBeChecked()
     await user.click(screen.getByRole("button", { name: "Descarregar", exact: true }))
     expect(client.startDownload).toHaveBeenCalledWith("365-offline-en", "x86")
   }, 10_000)
@@ -177,6 +177,7 @@ describe("Catalog edge cases", () => {
       )
       const transfer = within(card).getByRole("link", { name: new RegExp("Office 2021.*" + label) })
       expect(transfer).toHaveAttribute("href", "/downloads")
+      expect(transfer).not.toHaveTextContent("Office 2021")
       await user.click(transfer)
       expect(
         await screen.findByRole("heading", { name: "Transferências", exact: true }),

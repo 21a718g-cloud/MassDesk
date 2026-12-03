@@ -122,12 +122,11 @@ export default function CatalogPage() {
 
       {!loading && groups.length > 0 && (
         <>
-          {featured && kind === "all" && !query.trim() && (
-            <section className="feature-banner" aria-label={t("catalog.heroLabel")}>
+          {featured && (
+            <section className="feature-banner" aria-labelledby="catalog-featured-title">
               <div className="hero-ambient-bg" />
               <div className="feature-copy">
-                <span>{t("catalog.heroLabel")}</span>
-                <h2>{featured.title}</h2>
+                <h2 id="catalog-featured-title">{featured.title}</h2>
                 <p>{t("catalog.heroDescription")}</p>
                 <Button asChild size="sm">
                   <Link to={"/product/" + featured.id} state={{ catalogPath }}>
@@ -190,61 +189,64 @@ export default function CatalogPage() {
                   role="article"
                   aria-labelledby={titleId}
                 >
-                  <Link
-                    className="catalog-product-link"
-                    to={"/product/" + initial.id}
-                    state={{ catalogPath }}
-                    aria-labelledby={titleId}
+                  <div
+                    className={`product-cover cover-${group.icon} ${initial.year === "365" ? "cover-365" : ""}`}
+                    aria-hidden="true"
                   >
-                    <div
-                      className={`product-cover cover-${group.icon} ${initial.year === "365" ? "cover-365" : ""}`}
-                      aria-hidden="true"
-                    >
-                      <ProductIcon name={group.icon} />
-                      <span>{initial.year}</span>
-                      <div className="cover-apps">
-                        {initial.apps.slice(0, 3).map((app) => (
-                          <ProductIcon key={app.key} name={app.icon} />
-                        ))}
-                      </div>
+                    <ProductIcon name={group.icon} />
+                    <span>{initial.year}</span>
+                    <div className="cover-apps">
+                      {initial.apps.slice(0, 3).map((app) => (
+                        <ProductIcon key={app.key} name={app.icon} />
+                      ))}
                     </div>
-                    <CardHeader>
+                  </div>
+                  <CardHeader>
+                    <div className="catalog-product-heading">
                       <CardTitle>
-                        <h2 id={titleId}>{group.title}</h2>
-                      </CardTitle>
-                      <CardDescription>
-                        {matches.map((product) => product.year).join(", ")}
-                      </CardDescription>
-                    </CardHeader>
-                    {installed.length > 0 && (
-                      <CardContent>
-                        <div className="catalog-installed">
-                          <Badge variant="secondary">{t("status.installed")}</Badge>
-                          <span>{installed.map((product) => product.title).join(", ")}</span>
-                        </div>
-                      </CardContent>
-                    )}
-                  </Link>
-                  {transfers.length > 0 && (
-                    <div className="catalog-transfers">
-                      <span className="catalog-transfers-title">{t("nav.downloads")}</span>
-                      {transfers.map(({ product, job }) => {
-                        const status =
-                          job.phase === "completed"
-                            ? "readyToInstall"
-                            : job.phase === "queued"
-                              ? "downloading"
-                              : job.phase
-                        return (
-                          <Link key={product.id} className="catalog-transfer" to="/downloads">
-                            <span>{product.title}</span>
-                            <Badge variant={job.phase === "failed" ? "destructive" : "outline"}>
-                              {t("status." + status)}
-                            </Badge>
+                        <h2 id={titleId}>
+                          <Link
+                            className="catalog-product-link"
+                            to={"/product/" + initial.id}
+                            state={{ catalogPath }}
+                          >
+                            {group.title}
                           </Link>
-                        )
-                      })}
+                        </h2>
+                      </CardTitle>
+                      {transfers.length > 0 && (
+                        <div className="catalog-statuses">
+                          {transfers.map(({ product, job }) => {
+                            const status = job.phase === "completed"
+                              ? "readyToInstall"
+                              : job.phase === "queued" ? "downloading" : job.phase
+                            const label = t("status." + status)
+                            return (
+                              <Link
+                                key={product.id}
+                                className="catalog-status"
+                                to="/downloads"
+                                aria-label={`${product.title} ${label}`}
+                                title={`${product.title} — ${label}`}
+                              >
+                                <Badge variant={job.phase === "failed" ? "destructive" : "outline"}>
+                                  {label}
+                                </Badge>
+                              </Link>
+                            )
+                          })}
+                        </div>
+                      )}
                     </div>
+                    <CardDescription>{matches.map((product) => product.year).join(", ")}</CardDescription>
+                  </CardHeader>
+                  {installed.length > 0 && (
+                    <CardContent>
+                      <div className="catalog-installed">
+                        <Badge variant="secondary">{t("status.installed")}</Badge>
+                        <span>{installed.map((product) => product.title).join(", ")}</span>
+                      </div>
+                    </CardContent>
                   )}
                 </Card>
               )

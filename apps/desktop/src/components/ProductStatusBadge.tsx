@@ -88,5 +88,5 @@ export function ProductStatusBadge({
   if (kind === "failed") {
     return <Badge variant="destructive">{t("status.failed")}</Badge>
   }
-  return <span className="muted-note">{t("status.microsoftInstaller")}</span>
+  return null
 }
