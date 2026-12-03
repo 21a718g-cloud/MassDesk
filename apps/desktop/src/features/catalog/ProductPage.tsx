@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { ProductIcon, ProductStatusBadge } from "@/components/ProductStatusBadge"
+import { InstallConflictNotice } from "@/components/InstallConflictNotice"
 import { useI18n } from "@/app/i18n"
 import { useAppStore } from "@/app/store"
 import type { InstallArchitecture, InstallConflict, Media } from "@/lib/contracts"
@@ -106,7 +107,7 @@ export default function ProductPage() {
     startDownloadJob,
     resumeDownloadJob,
     restartDownloadJob,
-    checkConflict,
+    checkSelectionConflict,
     installDownloadJob,
     runOfficeActivation,
     openAppsSettings,
@@ -154,22 +155,26 @@ export default function ProductPage() {
 
   const [editionId, setEditionId] = useState("")
   const [locale, setLocale] = useState(routeState?.selection?.locale ?? "")
-  const [arch, setArch] = useState<InstallArchitecture>(
-    routeState?.selection?.architecture ?? "x64",
+  const [arch, setArch] = useState<InstallArchitecture | null>(
+    routeState?.selection?.architecture ?? null,
   )
+  const preferredArch = arch ?? inventory.products.find(
+    (item) => item.installation === "confirmed" && !item.includedInSuite && item.architecture,
+  )?.architecture ?? "x64"
   const [media, setMedia] = useState<Media>(routeState?.selection?.media ?? "online")
   const [conflict, setConflict] = useState<InstallConflict | null>(null)
   const [installingNow, setInstallingNow] = useState(false)
+  const [checkingConflict, setCheckingConflict] = useState(true)
 
   const selection = useMemo(() => {
-    if (!product) return { edition: null, variant: null, installArchitecture: arch }
+    if (!product) return { edition: null, variant: null, installArchitecture: preferredArch }
     return resolveProductSelection(product, {
       editionId: editionId || observedEdition?.id || "",
       locale: locale || defaultLocale,
-      architecture: arch,
+      architecture: preferredArch,
       media,
     })
-  }, [product, editionId, observedEdition, locale, arch, media, defaultLocale])
+  }, [product, editionId, observedEdition, locale, preferredArch, media, defaultLocale])
 
   const selectedEditionId = selection.edition?.id ?? ""
   const activeVariant = selection.variant
@@ -177,7 +182,6 @@ export default function ProductPage() {
   const selectedLocale = activeVariant?.locale ?? defaultLocale
   const selectedMedia = activeVariant?.media ?? media
 
-  // Match job strictly to the selected variant + install architecture
   const matchingJob = useMemo(
     () =>
       activeVariant
@@ -193,19 +197,26 @@ export default function ProductPage() {
 
   useEffect(() => {
     let active = true
-    if (matchingJob?.phase === "completed") {
-      checkConflict(matchingJob.id)
+    if (selectedEditionId && !observedProduct) {
+      setCheckingConflict(true)
+      checkSelectionConflict(selectedEditionId, effectiveArch)
         .then((res) => {
           if (active) setConflict(res)
         })
-        .catch(() => {})
+        .catch(() => {
+          if (active) setConflict(null)
+        })
+        .finally(() => {
+          if (active) setCheckingConflict(false)
+        })
     } else {
       setConflict(null)
+      setCheckingConflict(false)
     }
     return () => {
       active = false
     }
-  }, [matchingJob?.id, matchingJob?.phase, checkConflict])
+  }, [selectedEditionId, effectiveArch, observedProduct, inventory.products, checkSelectionConflict])
 
   useEffect(() => {
     if (routeState?.focusVersion) {
@@ -300,7 +311,7 @@ export default function ProductPage() {
     if (matchingJob?.phase === "completed") {
       setInstallingNow(true)
       try {
-        await installDownloadJob(matchingJob.id, Boolean(conflict))
+        await installDownloadJob(matchingJob.id, false)
       } finally {
         setInstallingNow(false)
       }
@@ -490,18 +501,11 @@ export default function ProductPage() {
           )}
 
           {conflict && !isInstalled && (
-            <Alert variant="destructive" className="mt-4">
-              <WarningCircleIcon />
-              <AlertTitle>{t("detail.conflictTitle")}</AlertTitle>
-              <AlertDescription>
-                <p>{conflict.reason}</p>
-                <div className="conflict-actions">
-                  <Button variant="outline" size="sm" onClick={openAppsSettings}>
-                    {t("detail.openWindowsApps")}
-                  </Button>
-                </div>
-              </AlertDescription>
-            </Alert>
+            <InstallConflictNotice conflict={conflict}>
+              <Button variant="outline" size="sm" onClick={openAppsSettings}>
+                {t("detail.openWindowsApps")}
+              </Button>
+            </InstallConflictNotice>
           )}
 
           <div className="install-action">
@@ -510,7 +514,7 @@ export default function ProductPage() {
               variant={isInstalled && isActivated ? "secondary" : "default"}
               onClick={handlePrimary}
               disabled={
-                installingNow || activatingTarget === "office" || (!isInstalled && !activeVariant)
+                installingNow || activatingTarget === "office" || (!isInstalled && (!activeVariant || checkingConflict || Boolean(conflict)))
               }
             >
               {isInstalled && !isActivated && <KeyIcon data-icon="inline-start" />}

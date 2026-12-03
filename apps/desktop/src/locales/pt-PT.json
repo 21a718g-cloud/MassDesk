@@ -94,6 +94,11 @@
     "installedEditionUnknown": "Edição instalada não identificada",
     "includedAppsUnknown": "Não foi possível confirmar as aplicações incluídas nesta edição.",
     "conflictTitle": "Instalação existente incompatível",
+    "conflictReasons": {
+      "edition": "Já existe outra edição do Office instalada. Remove-a nas Aplicações do Windows antes de instalar esta edição.",
+      "architecture": "O Office está instalado noutra arquitetura. Escolhe a mesma opção de 32 ou 64 bits.",
+      "architectureAndEdition": "Já existe outra edição do Office instalada noutra arquitetura. Remove-a nas Aplicações do Windows antes de continuar."
+    },
     "openWindowsApps": "Abrir Aplicações do Windows",
     "installAnyway": "Instalar mesmo assim",
     "observedTitle": "Instalação observada neste PC",

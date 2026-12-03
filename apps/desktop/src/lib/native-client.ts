@@ -67,6 +67,13 @@ export function checkInstallConflict(
   return invoke<InstallConflict | null>("check_install_conflict", { jobId });
 }
 
+export function checkSelectionConflict(
+  editionId: string,
+  installArchitecture: InstallArchitecture,
+): Promise<InstallConflict | null> {
+  return invoke<InstallConflict | null>("check_selection_conflict", { editionId, installArchitecture });
+}
+
 export function installJob(
   jobId: string,
   acknowledgeConflict: boolean,

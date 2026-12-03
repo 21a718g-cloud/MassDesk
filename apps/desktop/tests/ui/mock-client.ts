@@ -121,6 +121,7 @@ export function createMockClient(overrides: Partial<NativeClient> = {}): NativeC
     cancelDownload: vi.fn(),
     getInventory: vi.fn(async () => emptyInv),
     checkInstallConflict: vi.fn(async () => null),
+    checkSelectionConflict: vi.fn(async () => null),
     installJob: vi.fn(),
     listOperations: vi.fn(async () => []),
     reconcileOperations: vi.fn(async () => ({

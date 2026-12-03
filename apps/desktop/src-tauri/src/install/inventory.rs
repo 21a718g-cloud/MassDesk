@@ -568,8 +568,8 @@ pub fn check_install_conflict(
     inventory: &Inventory,
     catalog: Option<&CatalogSnapshot>,
 ) -> Option<InstallConflict> {
-    let target_sku = catalog
-        .and_then(|snap| snap.editions.get(target_edition_id))
+    let target = catalog.and_then(|snap| snap.editions.get(target_edition_id));
+    let target_sku = target
         .map(|ed| ed.sku.as_str())
         .unwrap_or(target_edition_id);
 
@@ -592,9 +592,27 @@ pub fn check_install_conflict(
                 arch_conflict = true;
             }
         }
-        if !sku.eq_ignore_ascii_case(target_sku)
-            && (!is_addon_sku(target_sku) && !is_addon_sku(sku))
-        {
+        let installed = catalog.and_then(|snap| {
+            obs.edition_id
+                .as_ref()
+                .and_then(|id| snap.editions.get(id))
+                .or_else(|| {
+                    snap.editions
+                        .values()
+                        .find(|ed| ed.sku.eq_ignore_ascii_case(sku))
+                })
+        });
+        let overlaps = match (target, installed) {
+            (Some(target), Some(installed)) => target.included_apps.iter().any(|app| {
+                !app.eq_ignore_ascii_case("OneDrive")
+                    && installed
+                        .included_apps
+                        .iter()
+                        .any(|other| app.eq_ignore_ascii_case(other))
+            }),
+            _ => !is_addon_sku(target_sku) && !is_addon_sku(sku),
+        };
+        if !sku.eq_ignore_ascii_case(target_sku) && overlaps {
             edition_conflict = true;
         }
     }
@@ -604,9 +622,9 @@ pub fn check_install_conflict(
     }
 
     let reason = match (arch_conflict, edition_conflict) {
-        (true, true) => "Já existe outra edição e arquitetura do Office instalada neste PC. Remova-a nas Aplicações do Windows antes de continuar.".to_owned(),
-        (true, false) => "Já existe uma instalação Office noutra arquitetura (32/64 bits). A Microsoft não permite misturar arquiteturas C2R no mesmo PC.".to_owned(),
-        (false, true) => "Já existe outra edição do Office instalada neste PC que pode entrar em conflito com este instalador.".to_owned(),
+        (true, true) => "architectureAndEdition".to_owned(),
+        (true, false) => "architecture".to_owned(),
+        (false, true) => "edition".to_owned(),
         (false, false) => unreachable!(),
     };
 

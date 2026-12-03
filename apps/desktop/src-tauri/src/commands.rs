@@ -207,6 +207,21 @@ pub fn check_install_conflict(
 }
 
 #[tauri::command]
+pub fn check_selection_conflict(
+    state: State<'_, AppState>,
+    edition_id: String,
+    install_architecture: InstallArchitecture,
+) -> Result<Option<InstallConflict>, String> {
+    if state.mode.is_smoke() {
+        return Ok(None);
+    }
+    state
+        .install
+        .check_selection_conflict(&edition_id, install_architecture)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub fn install(
     state: State<'_, AppState>,
     job_id: String,

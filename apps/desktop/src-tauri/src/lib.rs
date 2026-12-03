@@ -341,6 +341,7 @@ pub fn run() {
             commands::cancel_download,
             commands::get_inventory,
             commands::check_install_conflict,
+            commands::check_selection_conflict,
             commands::install,
             commands::list_operations,
             commands::reconcile_operations,

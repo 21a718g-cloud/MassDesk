@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/empty"
 import { Progress } from "@/components/ui/progress"
 import { ProductIcon } from "@/components/ProductStatusBadge"
+import { InstallConflictNotice } from "@/components/InstallConflictNotice"
 import { useI18n } from "@/app/i18n"
 import { useAppStore } from "@/app/store"
 import type { DownloadJob, InstallConflict } from "@/lib/contracts"
@@ -247,28 +248,21 @@ export default function DownloadsPage() {
       )}
 
       {pendingConflict && (
-        <Alert variant="destructive" className="mb-5">
-          <WarningCircleIcon />
-          <AlertTitle>{t("detail.conflictTitle")}</AlertTitle>
-          <AlertDescription>
-            <p>{pendingConflict.conflict.reason}</p>
-            <div className="conflict-actions">
-              <Button variant="outline" size="sm" onClick={openAppsSettings}>
-                {t("detail.openWindowsApps")}
-              </Button>
-              <Button
-                size="sm"
-                onClick={async () => {
-                  const jobId = pendingConflict.jobId
-                  setPendingConflict(null)
-                  await installDownloadJob(jobId, true)
-                }}
-              >
-                {t("detail.installAnyway")}
-              </Button>
-            </div>
-          </AlertDescription>
-        </Alert>
+        <InstallConflictNotice conflict={pendingConflict.conflict}>
+          <Button variant="outline" size="sm" onClick={openAppsSettings}>
+            {t("detail.openWindowsApps")}
+          </Button>
+          <Button
+            size="sm"
+            onClick={async () => {
+              const jobId = pendingConflict.jobId
+              setPendingConflict(null)
+              await installDownloadJob(jobId, true)
+            }}
+          >
+            {t("detail.installAnyway")}
+          </Button>
+        </InstallConflictNotice>
       )}
 
       <div className="download-list">

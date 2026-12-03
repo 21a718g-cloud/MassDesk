@@ -898,6 +898,17 @@ h2 {
   margin-top: 10px;
 }
 
+.install-conflict {
+  margin-block: 20px;
+  padding: 16px;
+}
+
+.install-conflict > svg {
+  color: #e4b66a;
+  width: 20px;
+  height: 20px;
+}
+
 .install-action {
   display: flex;
   gap: 10px;

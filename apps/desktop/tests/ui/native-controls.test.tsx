@@ -1,9 +1,57 @@
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 import { AppRoot } from "@/App"
 import { createMockClient } from "./mock-client"
+import { installedProduct, makeMultiVersionCatalog } from "./catalog-fixtures"
+import type { Change, Inventory } from "@/lib/contracts"
 
 describe("Desktop controls", () => {
+  it("rechecks compatibility when the installed products change", async () => {
+    let updateInventory: ((event: Change<Inventory>) => void) | undefined
+    let installed = true
+    const client = createMockClient({
+      checkSelectionConflict: vi.fn(async () => installed ? { reason: "edition", installedSkus: ["O365ProPlusRetail"], installedArchitecture: "x64" as const } : null),
+      onInventoryChanged: vi.fn(async (handler: (event: Change<Inventory>) => void) => {
+        updateInventory = handler
+        return () => {}
+      }),
+    })
+    render(<AppRoot client={client} initialRoute="/product/office-2024" />)
+    await screen.findByRole("alert", {}, { timeout: 5000 })
+    expect(screen.getByRole("button", { name: "Descarregar", exact: true })).toBeDisabled()
+    installed = false
+    act(() => updateInventory!({ revision: 1, timestamp: 100, data: { observedAt: 100, products: [], windows: null } }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Descarregar", exact: true })).toBeEnabled())
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  it("explains conflicts in the app language before downloading", async () => {
+    const client = createMockClient({
+      getPreferences: vi.fn(async () => ({ theme: "dark", language: "en", downloadsDir: "C:\\Downloads", customDownloadsOverride: false })),
+      checkSelectionConflict: vi.fn(async () => ({ reason: "edition", installedSkus: ["O365ProPlusRetail"], installedArchitecture: "x64" as const })),
+    })
+    render(<AppRoot client={client} initialLanguage="en" initialRoute="/product/office-2024" />)
+    const alert = await screen.findByRole("alert", {}, { timeout: 5000 })
+    expect(alert).toHaveTextContent("Another Office edition is already installed")
+    expect(alert).not.toHaveTextContent("Já existe")
+    expect(client.checkSelectionConflict).toHaveBeenCalledWith("office-2024-proplus", "x64")
+    expect(screen.getByRole("button", { name: "Download", exact: true })).toBeDisabled()
+    expect(client.startDownload).not.toHaveBeenCalled()
+  })
+
+  it("defaults to the installed Office architecture when available", async () => {
+    const view = makeMultiVersionCatalog()
+    view.snapshot!.variants["online-x86"] = { ...view.snapshot!.variants["v-online-pt-x64"]!, id: "online-x86", architecture: "x86" }
+    const client = createMockClient({
+      getCatalog: vi.fn(async () => view),
+      getInventory: vi.fn(async () => ({ observedAt: 100, products: [installedProduct("visio-2024", { sku: "VisioPro2024Retail", architecture: "x86" })], windows: null })),
+      checkSelectionConflict: vi.fn(async () => null),
+    })
+    render(<AppRoot client={client} initialRoute="/product/office-2024" />)
+    await waitFor(() => expect(client.checkSelectionConflict).toHaveBeenCalledWith("office-2024-proplus", "x86"))
+    expect(await screen.findByRole("button", { name: /Opções avançadas.*32 bits/ })).toBeInTheDocument()
+  })
+
   it("keeps internal links clickable without native URL dragging", async () => {
     render(<AppRoot client={createMockClient()} initialRoute="/catalog" />)
     const link = await screen.findByRole("link", { name: "Catálogo", exact: true })

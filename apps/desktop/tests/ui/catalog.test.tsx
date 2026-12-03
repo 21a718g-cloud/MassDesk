@@ -106,8 +106,8 @@ describe("Catalog and Product Detail contracts", () => {
           updatedAt: 100,
         },
       ]),
-      checkInstallConflict: vi.fn(async () => ({
-        reason: "Conflito Office detetado",
+      checkSelectionConflict: vi.fn(async () => ({
+        reason: "edition",
         installedSkus: ["O365ProPlusRetail"],
         installedArchitecture: "x64",
       })),
@@ -115,9 +115,8 @@ describe("Catalog and Product Detail contracts", () => {
 
     render(<AppRoot client={client} initialRoute="/product/office-2024" />)
 
-    // Pre-install conflict warning shows direct button for Windows Apps without observed alert box
     await waitFor(() => {
-      expect(screen.getByText("Conflito Office detetado")).toBeInTheDocument()
+      expect(screen.getByText(/Já existe outra edição do Office instalada/)).toBeInTheDocument()
     })
     expect(screen.queryByText(/Instalação observada neste PC/)).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Abrir Aplicações do Windows" }))

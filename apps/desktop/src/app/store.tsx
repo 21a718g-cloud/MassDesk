@@ -49,6 +49,7 @@ type AppStoreValue = {
   restartDownloadJob: (jobId: string) => Promise<void>
   cancelDownloadJob: (jobId: string, deleteFiles: boolean) => Promise<void>
   checkConflict: (jobId: string) => Promise<InstallConflict | null>
+  checkSelectionConflict: (editionId: string, arch: InstallArchitecture) => Promise<InstallConflict | null>
   installDownloadJob: (jobId: string, acknowledgeConflict: boolean) => Promise<Operation | null>
   runDiagnostics: () => Promise<void>
   runOfficeActivation: () => Promise<void>
@@ -273,6 +274,10 @@ export function AppStoreProvider({
     return clientRef.current.checkInstallConflict(jobId)
   }, [])
 
+  const checkSelectionConflict = useCallback(async (editionId: string, arch: InstallArchitecture) => {
+    return clientRef.current.checkSelectionConflict(editionId, arch)
+  }, [])
+
   const installDownloadJob = useCallback(
     async (jobId: string, acknowledgeConflict: boolean) => {
       setDownloadsError(null)
@@ -454,6 +459,7 @@ export function AppStoreProvider({
         restartDownloadJob,
         cancelDownloadJob,
         checkConflict,
+        checkSelectionConflict,
         installDownloadJob,
         runDiagnostics,
         runOfficeActivation,

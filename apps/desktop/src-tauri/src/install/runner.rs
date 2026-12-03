@@ -5,8 +5,8 @@ use super::inventory::{
 use super::mount::{resolve_img_setup, MountError, VolumeMounter, WindowsVolumeMounter};
 use crate::catalog::{CatalogSnapshot, Media};
 use crate::contracts::{
-    DownloadJob, DownloadPhase, InstallConflict, Inventory, Operation, OperationKind,
-    ProcessOutcome, ReconciliationSummary,
+    DownloadJob, DownloadPhase, InstallArchitecture, InstallConflict, Inventory, Operation,
+    OperationKind, ProcessOutcome, ReconciliationSummary,
 };
 use crate::events::{
     unix_timestamp_secs, EventBus, EVENT_INVENTORY_CHANGED, EVENT_JOB_CHANGED,
@@ -384,11 +384,19 @@ impl InstallManager {
 
     pub fn check_conflict(&self, job_id: &str) -> Result<Option<InstallConflict>, InstallError> {
         let job = self.load_job(job_id)?;
+        self.check_selection_conflict(&job.edition_id, job.install_architecture)
+    }
+
+    pub fn check_selection_conflict(
+        &self,
+        edition_id: &str,
+        architecture: InstallArchitecture,
+    ) -> Result<Option<InstallConflict>, InstallError> {
         let snapshot = self.load_snapshot()?;
         let inv = self.scan_inventory()?;
         Ok(check_install_conflict(
-            &job.edition_id,
-            job.install_architecture,
+            edition_id,
+            architecture,
             &inv,
             snapshot.as_ref(),
         ))

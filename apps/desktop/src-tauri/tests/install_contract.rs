@@ -253,6 +253,68 @@ fn c2r_inventory_correlates_package_version_x86_on_x64_and_included_apps_in_suit
 }
 
 #[test]
+fn conflict_uses_the_observed_edition_when_skus_repeat() {
+    let mut snapshot = test_catalog();
+    let mut excel = snapshot.editions["word-2024-retail"].clone();
+    excel.id = "excel-2024-retail".into();
+    excel.sku = "Excel2024Retail".into();
+    excel.included_apps = vec!["Excel".into()];
+    snapshot.editions.insert(excel.id.clone(), excel);
+    let mut reg = MockRegistryReader::default();
+    reg.set_c2r("ProductReleaseIds", "Word2024Retail");
+    reg.set_c2r("Platform", "x64");
+    let inv = scan_inventory_with(&reg, Some(&snapshot), 100);
+    let mut legacy = snapshot.editions["word-2024-retail"].clone();
+    legacy.id = "a-legacy".into();
+    legacy.included_apps = vec!["Excel".into()];
+    snapshot.editions.insert(legacy.id.clone(), legacy);
+    assert!(check_install_conflict(
+        "excel-2024-retail",
+        InstallArchitecture::X64,
+        &inv,
+        Some(&snapshot)
+    )
+    .is_none());
+}
+
+#[test]
+fn separate_office_apps_can_coexist_but_overlapping_editions_warn() {
+    let mut snapshot = test_catalog();
+    let mut excel = snapshot.editions["word-2024-retail"].clone();
+    excel.id = "excel-2024-retail".into();
+    excel.sku = "Excel2024Retail".into();
+    excel.included_apps = vec!["Excel".into()];
+    snapshot.editions.insert(excel.id.clone(), excel);
+    let mut reg = MockRegistryReader::default();
+    reg.set_c2r("ProductReleaseIds", "Word2024Retail");
+    reg.set_c2r("Platform", "x64");
+    let inv = scan_inventory_with(&reg, Some(&snapshot), 100);
+    assert!(check_install_conflict(
+        "excel-2024-retail",
+        InstallArchitecture::X64,
+        &inv,
+        Some(&snapshot)
+    )
+    .is_none());
+    let conflict = check_install_conflict(
+        "office-2024-proplus",
+        InstallArchitecture::X64,
+        &inv,
+        Some(&snapshot),
+    )
+    .unwrap();
+    assert_eq!(conflict.reason, "edition");
+    let conflict = check_install_conflict(
+        "excel-2024-retail",
+        InstallArchitecture::X86,
+        &inv,
+        Some(&snapshot),
+    )
+    .unwrap();
+    assert_eq!(conflict.reason, "architecture");
+}
+
+#[test]
 fn pre_install_conflict_detects_incompatible_edition_and_architecture() {
     let snapshot = test_catalog();
     let mut reg = MockRegistryReader::default();
@@ -639,7 +701,8 @@ fn manual_external_install_reconciles_completed_job_cleans_and_notifies() {
 }
 
 #[test]
-fn correlate_inventory_does_not_mark_newly_installed_project_activated_from_stale_o365_diagnostic() {
+fn correlate_inventory_does_not_mark_newly_installed_project_activated_from_stale_o365_diagnostic()
+{
     let mut catalog = test_catalog();
     catalog.products.insert(
         "project-2024".into(),
