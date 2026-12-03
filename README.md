@@ -1,19 +1,16 @@
 <div align="center">
 
 <a href="https://jauzin23.github.io/MassDesk/">
-  <img src="apps/desktop/public/massdesk-app-icon.svg" alt="MassDesk logo" width="112" />
+  <img src="apps/website/public/brand/massdesk-logo-horizontal-card-white.svg" alt="MassDesk logo" width="470" />
 </a>
-
-<h1 align="center">MassDesk</h1>
-
 <p align="center">
-  <strong>A portable Windows app for downloading and activating Microsoft products using Massgrave's tools.</strong>
+  <strong>(portable) Windows app for downloading and activating Microsoft products using MAS.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/jauzin23/MassDesk/releases"><img src="https://img.shields.io/github/package-json/v/jauzin23/MassDesk?filename=apps/desktop/package.json&style=for-the-badge&logo=github&logoColor=white&label=Version&labelColor=111113&color=2563EB" alt="Version v0.1.0" height="30" /></a>
+  <a href="https://github.com/jauzin23/MassDesk/releases"><img src="https://img.shields.io/github/package-json/v/jauzin23/MassDesk?filename=apps/desktop/package.json&style=for-the-badge&logo=github&logoColor=white&label=Version&labelColor=111113&color=2563EB" alt="Version v0.2.0" height="30" /></a>
   <a href="https://github.com/jauzin23/MassDesk/commits/main"><img src="https://img.shields.io/github/last-commit/jauzin23/MassDesk?style=for-the-badge&logo=git&logoColor=white&label=Updated&labelColor=111113&color=2563EB" alt="Last Commit" height="30" /></a>
-  <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Tauri-v2-1E293B?style=for-the-badge&logo=tauri&logoColor=24C8D8&labelColor=111113" alt="Built with Tauri v2" height="30" /></a>
+  <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Tauri-v2-1E293B?style=for-the-badge&logo=tauri&logoColor=24C8D8&labelColor=111113" alt="Built with Tauri" height="30" /></a>
   <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/Rust-1.92-1E293B?style=for-the-badge&logo=rust&logoColor=F97316&labelColor=111113" alt="Rust 1.92" height="30" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=for-the-badge&logo=gnu&logoColor=white&labelColor=111113" alt="License GPL-3.0" height="30" /></a>
 </p>
@@ -24,18 +21,16 @@
 
 </div>
 
-If you're already comfortable grabbing links from [massgrave.dev](https://massgrave.dev) and running PowerShell commands yourself, stick to Massgrave. I built MassDesk to make these tools more accessible to people who aren't comfortable using the command line.
+If you're comfortable grabbing links from [massgrave.dev](https://massgrave.dev) and running PowerShell commands yourself, you can stick to Massgrave. This tool is not for you. I built MassDesk to make MAS and Microsoft tools more accessible to those who are uncomfortable with computers and terminals.
 
 ## Features
 
-MassDesk pulls its Office catalog from Massgrave, allowing you to browse the available Office versions, choose your language and edition, and download the installers directly from the app.
+MassDesk pulls the Office catalog from Massgrave, allowing you to download the installers directly from the app. You can:
 
-- Pause and resume downloads, even after closing the app.
-- Automatically mount `.img` files, launch Microsoft's own setup and remove temporary files once installation finishes.
-- Detect existing Office installations, even those installed outside MassDesk.
-- Manage Office (`Ohook`) and Windows (`HWID`) activation and check activation status without opening a terminal window.
-
-The app is currently available in English and European Portuguese (pt-PT).
+- Pause and resume downloads
+- Automatically mount `.img` files, launch Microsoft's own setup and remove temporary files once installation finishes
+- Detect existing Office installations, even those installed outside MassDesk
+- Manage Office (`Ohook`) and Windows (`HWID`) activation and check activation status without opening a terminal window
 
 <div align="center">
 
@@ -56,22 +51,17 @@ The app is currently available in English and European Portuguese (pt-PT).
 
 </div>
 
-## Download & Usage
+## Download and Usage
 
-Grab the portable executable from the [latest release](https://github.com/jauzin23/MassDesk/releases/latest).
+Grab the portable executable from the [latest release](https://github.com/jauzin23/MassDesk/releases/latest) or directly from the [website](https://jauzin23.github.io/MassDesk/).
 
-Windows (10 or 11) is required.
-
-> [!IMPORTANT]
-> MassDesk is currently unsigned, so Windows SmartScreen may display a warning when you first open it. Make sure you've downloaded the executable from the official repository and verified its integrity before running it.
+Windows SmartScreen may display a warning when you first open MassDesk.
 
 ## Sources
 
 MassDesk is essentially a frontend for Massgrave's tools. It doesn't host any Microsoft installers or modify the original activation scripts.
 
-The Office catalog comes from [Massgrave's public download links](https://massgrave.dev/office_c2r_links), which point to official Microsoft `.exe` and `.img` files. The activation functionality relies on [Microsoft Activation Scripts](https://github.com/massgravel/Microsoft-Activation-Scripts) and [Check Activation Status](https://github.com/gravesoft/CAS).
-
-Before running `MAS_AIO.cmd` or `CAS`, MassDesk checks the file size and SHA-256 hash against the pinned commit in [upstream-manifest.json](apps/desktop/src-tauri/resources/upstream-manifest.json), then runs it elevated with the standard unattended switch (`/Ohook /S` or `/HWID-NoEditionChange /S`). Tagged releases are built directly in GitHub Actions from this repo with `SHA256SUMS.txt` and a VirusTotal link attached.
+The Office catalog comes from [Massgrave's public download links](https://massgrave.dev/office_c2r_links). The activation relies on [MAS](https://github.com/massgravel/Microsoft-Activation-Scripts) and [CAS](https://github.com/gravesoft/CAS).
 
 ## Build from Source
 
@@ -108,6 +98,16 @@ If you run into any bugs or have something you'd like to see added, feel free to
   <img src="https://contrib.rocks/image?repo=jauzin23/MassDesk" alt="MassDesk contributors" />
 </a>
 
+## Star History
+
+<a href="https://www.star-history.com/?repos=jauzin23%2FMassDesk&amp;type=date&amp;legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=jauzin23%2FMassDesk&amp;type=Date&amp;theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=jauzin23%2FMassDesk&amp;type=Date" />
+    <img src="https://api.star-history.com/svg?repos=jauzin23%2FMassDesk&amp;type=Date" alt="MassDesk star history" width="860" />
+  </picture>
+</a>
+
 ## License
 
-MassDesk is licensed under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE), the same license used by [Microsoft Activation Scripts](https://github.com/massgravel/Microsoft-Activation-Scripts).
+MassDesk is licensed under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE).

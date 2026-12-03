@@ -92,8 +92,8 @@ export function AppShowcaseTilt({ imageSrc, alt }: AppShowcaseTiltProps) {
           <img
             src={imageSrc}
             alt={alt}
-            width={2520}
-            height={1650}
+            width={2732}
+            height={1800}
             decoding="async"
             fetchPriority="high"
             className="block h-auto w-full select-none object-cover"
