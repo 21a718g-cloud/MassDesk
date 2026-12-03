@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "jsdom",
+    maxWorkers: 2,
     include: ["tests/ui/**/*.test.{ts,tsx}"],
     setupFiles: ["./tests/ui/setup.ts"],
   },

@@ -60,12 +60,14 @@
     "unavailableTitle": "Catalog unavailable",
     "unavailableDescription": "Could not load the catalog from the source. Try refreshing again.",
     "cacheWarningTitle": "Showing last saved catalog",
+    "connectionError": "Could not refresh the catalog. This network may be blocking the connection. Try again later.",
     "technicalDetails": "Technical details"
   },
   "detail": {
     "suiteLabel": "Office Suite",
     "appLabel": "Individual application",
     "prepareDownload": "Prepare download",
+    "version": "Version",
     "language": "Language",
     "advancedOptions": "Advanced options",
     "edition": "Edition",
@@ -89,6 +91,8 @@
     "onlineHint": "The official Microsoft installer downloads the needed files and MassDesk removes temporary files automatically afterwards.",
     "offlineHint": "MassDesk mounts the image, opens the official installer, and deletes the image after installation is confirmed.",
     "includedApps": "Included apps",
+    "installedEditionUnknown": "Installed edition not identified",
+    "includedAppsUnknown": "Could not confirm the apps included in this edition.",
     "conflictTitle": "Incompatible existing installation",
     "openWindowsApps": "Open Windows Apps",
     "installAnyway": "Install anyway",

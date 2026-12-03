@@ -1,13 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, type CSSProperties } from "react"
 import {
-  Link,
-  NavLink,
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-  useParams,
-} from "react-router-dom"
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+} from "react"
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom"
 import {
   DownloadSimpleIcon,
   GridFourIcon,
@@ -55,6 +55,15 @@ function Navigation() {
   const { t } = useI18n()
   const { catalogView, inventory } = useAppStore()
   const location = useLocation()
+  const lastCatalogPath = useRef("/catalog")
+  const catalogTarget =
+    location.pathname === "/catalog" ? location.pathname + location.search : lastCatalogPath.current
+
+  useEffect(() => {
+    if (location.pathname === "/catalog") {
+      lastCatalogPath.current = location.pathname + location.search
+    }
+  }, [location.pathname, location.search])
 
   const catalogProducts = useMemo(
     () => buildCatalogProducts(catalogView?.snapshot ?? null),
@@ -102,18 +111,11 @@ function Navigation() {
       >
         <Link
           className="brand group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
-          to="/catalog"
+          to={catalogTarget}
           aria-label={`MassDesk, ${t("nav.catalog")}`}
         >
-          <img
-            className="brand-symbol"
-            src={smallSymbol}
-            alt=""
-            aria-hidden="true"
-          />
-          <span className="brand-wordmark group-data-[collapsible=icon]:hidden">
-            MassDesk
-          </span>
+          <img className="brand-symbol" src={smallSymbol} alt="" aria-hidden="true" />
+          <span className="brand-wordmark group-data-[collapsible=icon]:hidden">MassDesk</span>
         </Link>
       </SidebarHeader>
 
@@ -129,11 +131,9 @@ function Navigation() {
                     tooltip={label}
                     className="side-btn group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
                   >
-                    <NavLink to={path} aria-label={label}>
+                    <NavLink to={path === "/catalog" ? catalogTarget : path} aria-label={label}>
                       <Icon />
-                      <span className="group-data-[collapsible=icon]:hidden">
-                        {label}
-                      </span>
+                      <span className="group-data-[collapsible=icon]:hidden">{label}</span>
                     </NavLink>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -144,18 +144,12 @@ function Navigation() {
 
         {libraryItems.length > 0 && (
           <SidebarGroup className="library">
-            <SidebarGroupLabel className="library-label">
-              {t("nav.library")}
-            </SidebarGroupLabel>
+            <SidebarGroupLabel className="library-label">{t("nav.library")}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="side-menu">
                 {libraryItems.map((item) => {
-                  const statusText = item.needsActivation
-                    ? t("status.needsActivation")
-                    : ""
-                  const accessibleName = statusText
-                    ? `${item.title} (${statusText})`
-                    : item.title
+                  const statusText = item.needsActivation ? t("status.needsActivation") : ""
+                  const accessibleName = statusText ? `${item.title} (${statusText})` : item.title
 
                   return (
                     <SidebarMenuItem key={item.id}>
@@ -167,6 +161,7 @@ function Navigation() {
                       >
                         <Link
                           to={item.targetPath}
+                          state={{ catalogPath: catalogTarget }}
                           className="library-item"
                           aria-label={accessibleName}
                         >
@@ -204,9 +199,7 @@ function Navigation() {
             >
               <Link to="/settings" aria-label={t("nav.settings")}>
                 <SlidersHorizontalIcon />
-                <span className="group-data-[collapsible=icon]:hidden">
-                  {t("nav.settings")}
-                </span>
+                <span className="group-data-[collapsible=icon]:hidden">{t("nav.settings")}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -222,16 +215,9 @@ function Header() {
   return (
     <header className="app-header">
       <div className="header-leading">
-        <SidebarTrigger
-          aria-label={t("nav.toggleSidebar")}
-          label={t("nav.toggleSidebar")}
-        />
+        <SidebarTrigger aria-label={t("nav.toggleSidebar")} label={t("nav.toggleSidebar")} />
       </div>
-      <div
-        className="header-drag"
-        data-tauri-drag-region
-        onDoubleClick={toggleWindowMaximize}
-      />
+      <div className="header-drag" data-tauri-drag-region onDoubleClick={toggleWindowMaximize} />
       <WindowControls />
     </header>
   )
@@ -240,26 +226,18 @@ function Header() {
 export function Shell() {
   const { t } = useI18n()
   const { jobs } = useAppStore()
-  const activeCount = jobs.filter(
-    (j) => j.phase === "downloading" || j.phase === "queued",
-  ).length
+  const activeCount = jobs.filter((j) => j.phase === "downloading" || j.phase === "queued").length
   const pausedCount = jobs.filter((j) => j.phase === "paused").length
   const completedCount = jobs.filter((j) => j.phase === "completed").length
   const footerStatusText =
     activeCount > 0
-      ? t(
-          activeCount === 1
-            ? "status.activeDownloadsCount"
-            : "status.activeDownloadsPlural",
-          { count: activeCount },
-        )
+      ? t(activeCount === 1 ? "status.activeDownloadsCount" : "status.activeDownloadsPlural", {
+          count: activeCount,
+        })
       : pausedCount > 0
-        ? t(
-            pausedCount === 1
-              ? "status.pausedDownloadsCount"
-              : "status.pausedDownloadsPlural",
-            { count: pausedCount },
-          )
+        ? t(pausedCount === 1 ? "status.pausedDownloadsCount" : "status.pausedDownloadsPlural", {
+            count: pausedCount,
+          })
         : completedCount > 0
           ? t(
               completedCount === 1
@@ -269,20 +247,34 @@ export function Shell() {
             )
           : t("status.noActiveDownloads")
   const contentRef = useRef<HTMLElement>(null)
+  const catalogScroll = useRef(0)
   const location = useLocation()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (contentRef.current) {
-      contentRef.current.scrollTop = 0
+      contentRef.current.scrollTop = location.pathname === "/catalog" ? catalogScroll.current : 0
     }
   }, [location.pathname])
 
   return (
-    <SidebarProvider style={{ "--sidebar-width": "224px" } as CSSProperties}>
+    <SidebarProvider
+      style={{ "--sidebar-width": "224px" } as CSSProperties}
+      onDragStartCapture={(event) => {
+        if ((event.target as Element).closest("a, img")) event.preventDefault()
+      }}
+    >
       <Navigation />
       <SidebarInset>
         <Header />
-        <main ref={contentRef} className="app-content">
+        <main
+          ref={contentRef}
+          className="app-content"
+          onScroll={(event) => {
+            if (location.pathname === "/catalog") {
+              catalogScroll.current = event.currentTarget.scrollTop
+            }
+          }}
+        >
           <Suspense
             fallback={
               <div className="page">
@@ -307,10 +299,7 @@ export function Shell() {
           </Link>
           <span className="footer-credit">
             <span>{t("status.madeByPrefix")}</span>
-            <ExternalLink
-              href="https://github.com/jauzin23"
-              className="footer-author-link"
-            >
+            <ExternalLink href="https://github.com/jauzin23" className="footer-author-link">
               jauzin23
             </ExternalLink>
           </span>

@@ -21,7 +21,7 @@ export function AnimatedFilterTabs<T extends string>({
 }) {
   return (
     <div
-      role="tablist"
+      role="group"
       aria-label={ariaLabel}
       className="animated-tabs"
     >
@@ -31,14 +31,14 @@ export function AnimatedFilterTabs<T extends string>({
           <button
             key={opt.value}
             type="button"
-            role="tab"
-            aria-selected={selected}
+            aria-pressed={selected}
             data-state={selected ? "active" : "inactive"}
             className={cn("animated-tab", selected && "is-active")}
             onClick={() => onValueChange(opt.value)}
           >
             {selected && (
               <motion.span
+                aria-hidden="true"
                 layoutId={layoutId}
                 className="animated-tab-pill"
                 transition={{ type: "spring", stiffness: 560, damping: 42, mass: 0.5 }}

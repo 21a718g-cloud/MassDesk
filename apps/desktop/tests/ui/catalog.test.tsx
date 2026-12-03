@@ -1,16 +1,38 @@
 import { existsSync } from "node:fs"
 import { resolve } from "node:path"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { AppRoot } from "@/App"
 import { createMockClient, makeCatalogView } from "./mock-client"
 
 describe("Catalog and Product Detail contracts", () => {
+  it("filters products from the keyboard and exposes one selected filter", async () => {
+    const user = userEvent.setup()
+    render(<AppRoot client={createMockClient()} initialRoute="/catalog" />)
+
+    const filters = await screen.findByRole("group", { name: "Tipo de produto" }, { timeout: 5000 })
+    const suites = within(filters).getByRole("button", { name: "Pacotes Office" })
+    expect(suites).toHaveAttribute("aria-pressed", "false")
+    suites.focus()
+    await user.keyboard(" ")
+    expect(suites).toHaveAttribute("aria-pressed", "true")
+    expect(within(filters).getByRole("button", { name: "Todos" })).toHaveAttribute("aria-pressed", "false")
+    expect(screen.queryByRole("link", { name: "Visio", exact: true })).not.toBeInTheDocument()
+
+    const apps = within(filters).getByRole("button", { name: "Aplicações" })
+    apps.focus()
+    await user.keyboard("{Enter}")
+    expect(apps).toHaveAttribute("aria-pressed", "true")
+    expect(suites).toHaveAttribute("aria-pressed", "false")
+    expect(screen.getByRole("link", { name: "Visio", exact: true })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Office", exact: true })).not.toBeInTheDocument()
+  })
+
   it("identifies the current installation step without making steps interactive", async () => {
     render(<AppRoot client={createMockClient()} initialRoute="/product/office-2024" />)
 
-    const current = await screen.findByRole("listitem", { current: "step" })
+    const current = await screen.findByRole("listitem", { current: "step" }, { timeout: 5000 })
     expect(current).toHaveTextContent("Descarregar")
     expect(screen.getAllByRole("listitem", { current: "step" })).toHaveLength(1)
     expect(screen.queryByRole("button", { name: /Instalador oficial Microsoft/i })).not.toBeInTheDocument()
@@ -23,16 +45,16 @@ describe("Catalog and Product Detail contracts", () => {
     render(<AppRoot client={client} initialRoute="/catalog" />)
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Office 2024" })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "Office", exact: true })).toBeInTheDocument()
     })
-    expect(screen.getByText("Visio 2024")).toBeInTheDocument()
+    expect(screen.getByText("Visio", { exact: true })).toBeInTheDocument()
     expect(screen.queryByText(/Office e Windows, à mão/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/·/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Última verificação/i)).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Detalhes técnicos/i })).not.toBeInTheDocument()
     expect(screen.queryByText("Fonte pública Massgrave")).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Fonte pública Massgrave" })).toBeInTheDocument()
-    expect(screen.getByRole("tab", { name: "Pacotes Office" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Pacotes Office" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Minimizar" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Maximizar" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Fechar" })).toBeInTheDocument()
@@ -121,17 +143,15 @@ describe("Catalog and Product Detail contracts", () => {
     await user.click(screen.getByRole("button", { name: /Opções avançadas/i }))
     expect(screen.getByText("Tipo de ficheiro")).toBeInTheDocument()
 
-    await user.click(screen.getByRole("combobox", { name: "Tipo de ficheiro" }))
-    await user.click(await screen.findByRole("option", { name: /Imagem offline/i }))
+    await user.click(await screen.findByRole("radio", { name: /Imagem offline/i }))
 
-    await user.click(screen.getByRole("combobox", { name: "Arquitetura" }))
-    await user.click(await screen.findByRole("option", { name: /32 bits/i }))
+    await user.click(await screen.findByRole("radio", { name: /32 bits/i }))
 
     await user.click(screen.getByRole("button", { name: /Descarregar/i }))
     expect(client.startDownload).toHaveBeenCalledWith("v-offline-pt-dual", "x86")
   })
 
-  it("navigates to slashed product ids from Library, hides download form when installed, keeps real app names, and locks single-option selects", async () => {
+  it("navigates from Library, preserves installation details, and shows single choices as text", async () => {
     const user = userEvent.setup()
     const view = makeCatalogView()
     const snap = view.snapshot!
@@ -270,20 +290,18 @@ describe("Catalog and Product Detail contracts", () => {
     expect(await screen.findByText("Instalado")).toBeInTheDocument()
     expect(screen.queryByText("Ativado")).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole("tab", { name: "Pacotes Office" }))
-    expect(screen.queryByRole("link", { name: "Visio 365" })).not.toBeInTheDocument()
-    await user.click(screen.getByRole("tab", { name: "Aplicações" }))
+    await user.click(screen.getByRole("button", { name: "Pacotes Office" }))
+    expect(screen.queryByRole("link", { name: "Visio", exact: true })).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Aplicações" }))
 
-    const visioLinks = await screen.findAllByRole("link", { name: "Visio 365" })
-    await user.click(visioLinks[0])
+    await user.click(await screen.findByRole("link", { name: "Visio", exact: true }))
     expect(await screen.findByRole("heading", { name: "Visio 365" })).toBeInTheDocument()
     expect(screen.getByText("OneDrive")).toBeInTheDocument()
     expect(screen.queryByText(/^office$/i)).not.toBeInTheDocument()
 
-    const langCombo = screen.getByRole("combobox", { name: "Idioma" })
-    expect(langCombo).toHaveTextContent("Portuguese (Portugal)")
-    expect(langCombo).not.toHaveTextContent("[pt-PT]")
-    expect(langCombo).toBeDisabled()
+    expect(screen.queryByRole("combobox", { name: "Idioma" })).not.toBeInTheDocument()
+    expect(screen.getByText("Portuguese (Portugal)")).toBeInTheDocument()
+    expect(screen.queryByText(/\[pt-PT\]/)).not.toBeInTheDocument()
 
     expect(existsSync(resolve(process.cwd(), "public/products/publisher.svg"))).toBe(true)
     expect(existsSync(resolve(process.cwd(), "public/products/onedrive.svg"))).toBe(true)

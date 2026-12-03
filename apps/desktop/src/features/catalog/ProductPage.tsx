@@ -1,26 +1,21 @@
-import { useEffect, useMemo, useState } from "react"
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom"
 import {
+  ArrowLeftIcon,
   CaretDownIcon,
   CheckIcon,
+  CloudArrowDownIcon,
+  DiscIcon,
   DownloadSimpleIcon,
   KeyIcon,
+  SlidersHorizontalIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Field, FieldLabel } from "@/components/ui/field"
 import { Progress } from "@/components/ui/progress"
 import {
   Select,
@@ -41,8 +36,15 @@ import {
   formatBytes,
   formatEditionLabel,
   formatLocaleLabel,
-  resolveBestVariant,
 } from "./model"
+import { groupCatalogProducts } from "./catalog-groups"
+import { resolveProductSelection } from "./product-selection"
+
+type ProductNavigationState = {
+  catalogPath?: string
+  focusVersion?: boolean
+  selection?: { locale: string; architecture: InstallArchitecture; media: Media }
+}
 
 function Choice({
   label,
@@ -56,10 +58,18 @@ function Choice({
   options: [string, string][]
 }) {
   const locked = options.length <= 1
+  if (locked) {
+    return (
+      <Field>
+        <FieldLabel>{label}</FieldLabel>
+        <p className="choice-value">{options[0]?.[1] ?? "—"}</p>
+      </Field>
+    )
+  }
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>
-      <Select value={value} onValueChange={onChange} disabled={locked}>
+      <Select value={value} onValueChange={onChange}>
         <SelectTrigger className="w-full" aria-label={label}>
           <SelectValue />
         </SelectTrigger>
@@ -82,6 +92,9 @@ export default function ProductPage() {
   const id = params["*"] ?? params.id ?? ""
   const { t, language } = useI18n()
   const navigate = useNavigate()
+  const location = useLocation()
+  const routeState = location.state as ProductNavigationState | null
+  const versionChoice = useRef<HTMLFieldSetElement>(null)
   const {
     loading,
     catalogView,
@@ -104,6 +117,30 @@ export default function ProductPage() {
     [catalogView?.snapshot],
   )
   const product = products.find((p) => p.id === id) ?? null
+  const versions = useMemo(
+    () =>
+      groupCatalogProducts(products).find(
+        (group) => group.key === product?.product.family.trim().toLowerCase(),
+      )?.products ?? [],
+    [products, product],
+  )
+  const observedProduct = useMemo(
+    () =>
+      inventory.products.find(
+        (observed) =>
+          observed.productId === id &&
+          observed.installation === "confirmed" &&
+          !observed.includedInSuite,
+      ) ?? null,
+    [inventory.products, id],
+  )
+  const observedEdition =
+    product?.editions.find((edition) => edition.id === observedProduct?.editionId) ??
+    product?.editions.find(
+      (edition) =>
+        observedProduct?.sku && edition.sku.toLowerCase() === observedProduct.sku.toLowerCase(),
+    ) ??
+    null
 
   const defaultLocale = useMemo(() => {
     if (!product) return "pt-pt"
@@ -116,57 +153,42 @@ export default function ProductPage() {
   }, [product, language])
 
   const [editionId, setEditionId] = useState("")
-  const [locale, setLocale] = useState("")
-  const [arch, setArch] = useState<InstallArchitecture>("x64")
-  const [media, setMedia] = useState<Media>("online")
+  const [locale, setLocale] = useState(routeState?.selection?.locale ?? "")
+  const [arch, setArch] = useState<InstallArchitecture>(
+    routeState?.selection?.architecture ?? "x64",
+  )
+  const [media, setMedia] = useState<Media>(routeState?.selection?.media ?? "online")
   const [conflict, setConflict] = useState<InstallConflict | null>(null)
   const [installingNow, setInstallingNow] = useState(false)
 
-  useEffect(() => {
-    if (!product) return
-    setEditionId((prev) =>
-      product.editions.some((e) => e.id === prev) ? prev : product.editions[0]?.id ?? "",
-    )
-    setLocale((prev) =>
-      product.variants.some((v) => v.locale === prev) ? prev : defaultLocale,
-    )
-  }, [product, defaultLocale])
-
   const selection = useMemo(() => {
-    if (!product) return { variant: null, installArchitecture: arch }
-    return resolveBestVariant(
-      product.variants,
-      editionId || product.editions[0]?.id || "",
-      locale || defaultLocale,
-      arch,
+    if (!product) return { edition: null, variant: null, installArchitecture: arch }
+    return resolveProductSelection(product, {
+      editionId: editionId || observedEdition?.id || "",
+      locale: locale || defaultLocale,
+      architecture: arch,
       media,
-    )
-  }, [product, editionId, locale, arch, media, defaultLocale])
+    })
+  }, [product, editionId, observedEdition, locale, arch, media, defaultLocale])
 
+  const selectedEditionId = selection.edition?.id ?? ""
   const activeVariant = selection.variant
   const effectiveArch = selection.installArchitecture
+  const selectedLocale = activeVariant?.locale ?? defaultLocale
+  const selectedMedia = activeVariant?.media ?? media
 
   // Match job strictly to the selected variant + install architecture
   const matchingJob = useMemo(
     () =>
       activeVariant
-        ? jobs.find(
+        ? (jobs.find(
             (j) =>
               j.variantId === activeVariant.id &&
               j.installArchitecture === effectiveArch &&
               j.phase !== "cancelled",
-          ) ?? null
+          ) ?? null)
         : null,
     [jobs, activeVariant, effectiveArch],
-  )
-
-  // Keep observed installation independent of variant selection
-  const observedProduct = useMemo(
-    () =>
-      inventory.products.find(
-        (obs) => obs.productId === id && obs.installation === "confirmed",
-      ) ?? null,
-    [inventory.products, id],
   )
 
   useEffect(() => {
@@ -185,28 +207,26 @@ export default function ProductPage() {
     }
   }, [matchingJob?.id, matchingJob?.phase, checkConflict])
 
+  useEffect(() => {
+    if (routeState?.focusVersion) {
+      versionChoice.current?.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true })
+    }
+  }, [id, loading, routeState?.focusVersion])
+
   if (loading) {
     return <div className="page">{t("detail.prepareDownload")}</div>
   }
   if (!product) {
-    return (
-      <Navigate
-        to={id.startsWith("sku:") ? "/activation" : "/catalog"}
-        replace
-      />
-    )
+    return <Navigate to={id.startsWith("sku:") ? "/activation" : "/catalog"} replace />
   }
 
   const localeMap = catalogView?.snapshot?.locales ?? {}
-  const editionOptions: [string, string][] = product.editions.map((ed) => [
-    ed.id,
-    formatEditionLabel(ed.sku, ed.channel),
-  ])
+  const editionOptions: [string, string][] = product.editions
+    .filter((edition) => product.variants.some((variant) => variant.edition_id === edition.id))
+    .map((ed) => [ed.id, formatEditionLabel(ed.sku, ed.channel)])
   const availableLocales = Array.from(
     new Set(
-      product.variants
-        .filter((v) => !editionId || v.edition_id === editionId)
-        .map((v) => v.locale),
+      product.variants.filter((v) => v.edition_id === selectedEditionId).map((v) => v.locale),
     ),
   )
   const localeOptions: [string, string][] = availableLocales.map((code) => [
@@ -217,23 +237,19 @@ export default function ProductPage() {
   const mediaTypes = Array.from(
     new Set(
       product.variants
-        .filter(
-          (v) =>
-            (!editionId || v.edition_id === editionId) &&
-            (!locale || v.locale === locale),
-        )
+        .filter((v) => v.edition_id === selectedEditionId && v.locale === selectedLocale)
         .map((v) => v.media),
     ),
   )
-  const mediaOptions: [string, string][] = (mediaTypes.length ? mediaTypes : (["online"] as Media[])).map(
-    (m) => [m, m === "offline" ? t("detail.mediaOffline") : t("detail.mediaOnline")],
-  )
+  const mediaOptions: [string, string][] = (
+    mediaTypes.length ? [...mediaTypes].sort((a, b) => Number(a === "offline") - Number(b === "offline")) : (["online"] as Media[])
+  ).map((m) => [m, m === "offline" ? t("detail.mediaOffline") : t("detail.mediaOnline")])
 
   const archPool = product.variants.filter(
     (v) =>
-      (!editionId || v.edition_id === editionId) &&
-      (!locale || v.locale === locale) &&
-      v.media === media,
+      v.edition_id === selectedEditionId &&
+      v.locale === selectedLocale &&
+      v.media === selectedMedia,
   )
   const allowedArches = Array.from(
     new Set(archPool.flatMap((v) => allowedArchitecturesForVariant(v))),
@@ -242,17 +258,32 @@ export default function ProductPage() {
     allowedArches.length ? allowedArches : (["x64"] as InstallArchitecture[])
   ).map((a) => [a, a === "x86" ? t("detail.arch32") : t("detail.arch64")])
 
-  const currentEditionLabel =
-    editionOptions.find(([k]) => k === (editionId || product.editions[0]?.id))?.[1] ?? ""
+  const selectedEdition = observedProduct ? observedEdition : selection.edition
+  const currentEditionLabel = selectedEdition
+    ? formatEditionLabel(selectedEdition.sku, selectedEdition.channel)
+    : t("detail.installedEditionUnknown")
+  const includedApps = selectedEdition
+    ? product.apps.filter((app) =>
+        selectedEdition.included_apps.some((name) => name.trim().toLowerCase() === app.key),
+      )
+    : []
+
+  const changeVersion = (productId: string) => {
+    navigate(`/product/${productId}`, {
+      state: {
+        catalogPath: routeState?.catalogPath,
+        focusVersion: true,
+        selection: { locale: selectedLocale, architecture: effectiveArch, media: selectedMedia },
+      } satisfies ProductNavigationState,
+    })
+  }
 
   const isInstalled = Boolean(observedProduct)
   const isActivated = observedProduct?.license === "confirmed"
 
   let primaryLabel = t("detail.download")
   if (isInstalled)
-    primaryLabel = isActivated
-      ? t("activation.reactivate")
-      : t("detail.activateOffice")
+    primaryLabel = isActivated ? t("activation.reactivate") : t("detail.activateOffice")
   else if (matchingJob?.phase === "completed") primaryLabel = t("detail.install")
   else if (matchingJob?.phase === "downloading" || matchingJob?.phase === "queued")
     primaryLabel = t("detail.viewDownload")
@@ -286,9 +317,7 @@ export default function ProductPage() {
 
   const pageError = downloadsError || activationError
   const knownPct =
-    matchingJob &&
-    matchingJob.totalBytes !== null &&
-    matchingJob.totalBytes > 0
+    matchingJob && matchingJob.totalBytes !== null && matchingJob.totalBytes > 0
       ? Math.min(100, Math.floor((matchingJob.downloadedBytes / matchingJob.totalBytes) * 100))
       : null
 
@@ -330,13 +359,17 @@ export default function ProductPage() {
 
   return (
     <div className="page">
+      <Button variant="ghost" size="sm" className="catalog-back" asChild>
+        <Link to={routeState?.catalogPath ?? "/catalog"}>
+          <ArrowLeftIcon aria-hidden="true" />
+          {t("nav.backToCatalog")}
+        </Link>
+      </Button>
       <section className={`detail-banner cover-${product.icon}`}>
         <div>
-          <span>
-            {product.kind === "suite" ? t("detail.suiteLabel") : t("detail.appLabel")}
-          </span>
+          <span>{product.kind === "suite" ? t("detail.suiteLabel") : t("detail.appLabel")}</span>
           <h1>{product.title}</h1>
-          <p>{product.subtitle}</p>
+          <p>{currentEditionLabel}</p>
         </div>
         <ProductIcon name={product.icon} />
       </section>
@@ -356,48 +389,104 @@ export default function ProductPage() {
             <ProductStatusBadge productId={product.id} scope="detail" />
           </div>
 
-          {!isInstalled && (
-            <>
-              <FieldGroup>
-                <Choice
-                  label={t("detail.language")}
-                  value={locale || defaultLocale}
-                  onChange={setLocale}
-                  options={localeOptions}
-                />
-              </FieldGroup>
+          <div className="product-choices">
+            <fieldset className="version-choice" ref={versionChoice}>
+              <legend>{t("detail.version")}</legend>
+              <div className="version-options">
+                {versions.map((version) => (
+                  <label key={version.id} className="version-option">
+                    <input
+                      type="radio"
+                      name="product-version"
+                      value={version.id}
+                      checked={product.id === version.id}
+                      onChange={() => changeVersion(version.id)}
+                    />
+                    <span>{version.year}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {!isInstalled && (
+              <Choice
+                label={t("detail.language")}
+                value={selectedLocale}
+                onChange={setLocale}
+                options={localeOptions}
+              />
+            )}
+          </div>
 
-              <Collapsible className="advanced-options">
-                <CollapsibleTrigger asChild>
-                  <Button variant="ghost" size="sm">
-                    {`${t("detail.advancedOptions")} (${currentEditionLabel}, ${effectiveArch === "x64" ? "64 bits" : "32 bits"}, .${media === "offline" ? "img" : "exe"})`}
-                    <CaretDownIcon data-icon="inline-end" />
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <FieldGroup className="choice-grid">
-                    <Choice
-                      label={t("detail.edition")}
-                      value={editionId || product.editions[0]?.id || ""}
-                      onChange={setEditionId}
-                      options={editionOptions}
-                    />
-                    <Choice
-                      label={t("detail.architecture")}
-                      value={effectiveArch}
-                      onChange={(v) => setArch(v as InstallArchitecture)}
-                      options={archOptions}
-                    />
-                    <Choice
-                      label={t("detail.fileType")}
-                      value={media}
-                      onChange={(v) => setMedia(v as Media)}
-                      options={mediaOptions}
-                    />
-                  </FieldGroup>
-                </CollapsibleContent>
-              </Collapsible>
-            </>
+          {!isInstalled && (
+            <Collapsible className="advanced-options">
+              <CollapsibleTrigger asChild>
+                <button className="advanced-trigger">
+                  <span className="advanced-title">
+                    <SlidersHorizontalIcon aria-hidden="true" />
+                    {t("detail.advancedOptions")}
+                  </span>
+                  <span className="advanced-summary">
+                    <span>{currentEditionLabel}</span>
+                    <span>
+                      {effectiveArch === "x64" ? "64 bits" : "32 bits"} · .{selectedMedia === "offline" ? "img" : "exe"}
+                    </span>
+                  </span>
+                  <CaretDownIcon className="advanced-caret" aria-hidden="true" />
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="advanced-content">
+                  <Choice
+                    label={t("detail.edition")}
+                    value={selectedEditionId}
+                    onChange={setEditionId}
+                    options={editionOptions}
+                  />
+                  <fieldset className="architecture-choice">
+                    <legend>{t("detail.architecture")}</legend>
+                    <div className="architecture-options">
+                      {archOptions.map(([value, label]) => (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name="architecture"
+                            value={value}
+                            checked={effectiveArch === value}
+                            onChange={() => setArch(value as InstallArchitecture)}
+                          />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <fieldset className="media-choice">
+                    <legend>{t("detail.fileType")}</legend>
+                    <div className="media-options">
+                      {mediaOptions.map(([value, label]) => (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name="media"
+                            value={value}
+                            checked={selectedMedia === value}
+                            onChange={() => setMedia(value as Media)}
+                          />
+                          <span className="media-option-body">
+                            {value === "online" ? (
+                              <CloudArrowDownIcon aria-hidden="true" />
+                            ) : (
+                              <DiscIcon aria-hidden="true" />
+                            )}
+                            <span>{label}</span>
+                            <CheckIcon className="media-selected" aria-hidden="true" />
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
           )}
 
           {conflict && !isInstalled && (
@@ -421,14 +510,10 @@ export default function ProductPage() {
               variant={isInstalled && isActivated ? "secondary" : "default"}
               onClick={handlePrimary}
               disabled={
-                installingNow ||
-                activatingTarget === "office" ||
-                (!isInstalled && !activeVariant)
+                installingNow || activatingTarget === "office" || (!isInstalled && !activeVariant)
               }
             >
-              {isInstalled && !isActivated && (
-                <KeyIcon data-icon="inline-start" />
-              )}
+              {isInstalled && !isActivated && <KeyIcon data-icon="inline-start" />}
               {!isInstalled && <DownloadSimpleIcon data-icon="inline-start" />}
               {activatingTarget === "office" ? t("detail.activating") : primaryLabel}
             </Button>
@@ -443,10 +528,7 @@ export default function ProductPage() {
             matchingJob &&
             (matchingJob.phase === "downloading" || matchingJob.phase === "queued") && (
               <div className="inline-progress">
-                <Progress
-                  value={knownPct ?? undefined}
-                  aria-label={product.title}
-                />
+                <Progress value={knownPct ?? undefined} aria-label={product.title} />
                 <span>
                   {knownPct !== null
                     ? `${knownPct}% (${formatBytes(matchingJob.downloadedBytes)} / ${formatBytes(matchingJob.totalBytes!)})`
@@ -459,7 +541,7 @@ export default function ProductPage() {
             <p className="detail-hint">{t("detail.officeScopeHint")}</p>
           ) : (
             <p className="detail-hint">
-              {media === "offline" ? t("detail.offlineHint") : t("detail.onlineHint")}
+              {selectedMedia === "offline" ? t("detail.offlineHint") : t("detail.onlineHint")}
             </p>
           )}
 
@@ -467,14 +549,18 @@ export default function ProductPage() {
 
           <section className="included">
             <h2>{t("detail.includedApps")}</h2>
-            <div className="app-list">
-              {product.apps.map((app) => (
-                <div key={app.key}>
-                  <ProductIcon name={app.icon} />
-                  <span>{app.label}</span>
-                </div>
-              ))}
-            </div>
+            {includedApps.length > 0 ? (
+              <div className="app-list">
+                {includedApps.map((app) => (
+                  <div key={app.key}>
+                    <ProductIcon name={app.icon} />
+                    <span>{app.label}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="detail-hint">{t("detail.includedAppsUnknown")}</p>
+            )}
           </section>
         </section>
 

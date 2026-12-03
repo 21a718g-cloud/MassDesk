@@ -60,12 +60,14 @@
     "unavailableTitle": "Catálogo ainda indisponível",
     "unavailableDescription": "Não foi possível obter o catálogo da fonte. Tenta atualizar novamente.",
     "cacheWarningTitle": "A mostrar a última cópia guardada",
+    "connectionError": "Não foi possível atualizar o catálogo. A rede pode estar a bloquear a ligação. Tenta novamente mais tarde.",
     "technicalDetails": "Detalhes técnicos"
   },
   "detail": {
     "suiteLabel": "Pacote Office",
     "appLabel": "Aplicação individual",
     "prepareDownload": "Preparar o download",
+    "version": "Versão",
     "language": "Idioma",
     "advancedOptions": "Opções avançadas",
     "edition": "Edição",
@@ -89,6 +91,8 @@
     "onlineHint": "O instalador oficial Microsoft descarrega os ficheiros necessários e depois eliminamos o temporário automaticamente.",
     "offlineHint": "A aplicação monta a imagem, abre o instalador oficial e elimina a imagem após concluir a instalação.",
     "includedApps": "Aplicações incluídas",
+    "installedEditionUnknown": "Edição instalada não identificada",
+    "includedAppsUnknown": "Não foi possível confirmar as aplicações incluídas nesta edição.",
     "conflictTitle": "Instalação existente incompatível",
     "openWindowsApps": "Abrir Aplicações do Windows",
     "installAnyway": "Instalar mesmo assim",
