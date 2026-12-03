@@ -7,6 +7,15 @@ import { AppRoot } from "@/App"
 import { createMockClient, makeCatalogView } from "./mock-client"
 
 describe("Catalog and Product Detail contracts", () => {
+  it("identifies the current installation step without making steps interactive", async () => {
+    render(<AppRoot client={createMockClient()} initialRoute="/product/office-2024" />)
+
+    const current = await screen.findByRole("listitem", { current: "step" })
+    expect(current).toHaveTextContent("Descarregar")
+    expect(screen.getAllByRole("listitem", { current: "step" })).toHaveLength(1)
+    expect(screen.queryByRole("button", { name: /Instalador oficial Microsoft/i })).not.toBeInTheDocument()
+  })
+
   it("renders real catalog without slogan or middle dots and retains cache on refresh failure", async () => {
     const client = createMockClient({
       getCatalog: vi.fn(async () => makeCatalogView("Falha temporária de rede")),

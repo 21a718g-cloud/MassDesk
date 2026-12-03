@@ -486,7 +486,11 @@ export default function ProductPage() {
             <CardContent>
               <ol className="stepper">
                 {steps.map((step) => (
-                  <li key={step.num} data-state={step.state}>
+                  <li
+                    key={step.num}
+                    data-state={step.state}
+                    aria-current={step.state === "active" ? "step" : undefined}
+                  >
                     <span className="stepper-marker" aria-hidden="true">
                       {step.state === "done" ? <CheckIcon weight="bold" /> : step.num}
                     </span>

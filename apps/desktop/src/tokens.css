@@ -1059,6 +1059,29 @@ h2 {
   .detail-layout {
     grid-template-columns: 1fr;
   }
+  .stepper {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stepper li {
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+  }
+  .stepper li:not(:last-child)::after {
+    inset-inline-start: calc(50% + 17px);
+    top: 12px;
+    bottom: auto;
+    width: calc(100% - 34px);
+    height: 1px;
+  }
+  .stepper-copy {
+    align-items: center;
+    padding-top: 0;
+    text-align: center;
+  }
 }
 
 @container (max-width: 640px) {
