@@ -1,6 +1,6 @@
 import { vi } from "vitest"
 import type { NativeClient } from "@/app/store"
-import type { CatalogView, Inventory } from "@/lib/contracts"
+import type { CatalogView, DownloadJob, Inventory } from "@/lib/contracts"
 
 export function makeCatalogView(error: string | null = null): CatalogView {
   const source = {
@@ -92,29 +92,34 @@ export function createMockClient(overrides: Partial<NativeClient> = {}): NativeC
     getCatalog: vi.fn(async () => makeCatalogView()),
     refreshCatalog: vi.fn(async () => makeCatalogView()),
     listDownloads: vi.fn(async () => []),
-    startDownload: vi.fn(async (variantId, installArchitecture) => ({
-      id: "dl-1",
-      variantId,
-      productId: "office-2024",
-      editionId: "office-2024-proplus",
-      installArchitecture,
-      variant: makeCatalogView().snapshot!.variants[variantId],
-      catalogRevision: makeCatalogView().snapshot!.source,
-      jobDir: "job-dl-1",
-      fileName:
-        installArchitecture === "x86" && variantId.includes("offline")
-          ? "ProPlus2024Retail.img"
-          : "OfficeSetup.exe",
-      phase: "downloading",
-      downloadedBytes: 0,
-      totalBytes: 1000,
-      bytesPerSec: null,
-      etag: null,
-      lastModified: null,
-      error: null,
-      createdAt: 100,
-      updatedAt: 100,
-    })),
+    startDownload: vi.fn(async (variantId, installArchitecture): Promise<DownloadJob> => {
+      const view = overrides.getCatalog ? await overrides.getCatalog() : makeCatalogView()
+      const variant = view.snapshot!.variants[variantId]!
+      const edition = view.snapshot!.editions[variant.edition_id]!
+      return {
+        id: "dl-1",
+        variantId,
+        productId: edition.product_id,
+        editionId: edition.id,
+        installArchitecture,
+        variant,
+        catalogRevision: view.snapshot!.source,
+        jobDir: "job-dl-1",
+        fileName:
+          variant.media === "offline"
+            ? `${edition.sku}.img`
+            : "OfficeSetup.exe",
+        phase: "downloading",
+        downloadedBytes: 0,
+        totalBytes: 1000,
+        bytesPerSec: null,
+        etag: null,
+        lastModified: null,
+        error: null,
+        createdAt: 100,
+        updatedAt: 100,
+      }
+    }),
     pauseDownload: vi.fn(),
     resumeDownload: vi.fn(),
     restartDownload: vi.fn(),

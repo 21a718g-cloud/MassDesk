@@ -163,7 +163,6 @@ export default function ProductPage() {
   )?.architecture ?? "x64"
   const [media, setMedia] = useState<Media>(routeState?.selection?.media ?? "online")
   const [conflict, setConflict] = useState<InstallConflict | null>(null)
-  const [installingNow, setInstallingNow] = useState(false)
   const [checkingConflict, setCheckingConflict] = useState(true)
 
   const selection = useMemo(() => {
@@ -308,20 +307,14 @@ export default function ProductPage() {
     }
     if (!activeVariant) return
 
+    navigate("/downloads")
     if (matchingJob?.phase === "completed") {
-      setInstallingNow(true)
-      try {
-        await installDownloadJob(matchingJob.id, false)
-      } finally {
-        setInstallingNow(false)
-      }
-    } else if (matchingJob?.phase === "downloading" || matchingJob?.phase === "queued") {
-      navigate("/downloads")
+      await installDownloadJob(matchingJob.id, false)
     } else if (matchingJob?.phase === "paused") {
       await resumeDownloadJob(matchingJob.id)
     } else if (matchingJob?.phase === "restartRequired") {
       await restartDownloadJob(matchingJob.id)
-    } else {
+    } else if (matchingJob?.phase !== "downloading" && matchingJob?.phase !== "queued") {
       await startDownloadJob(activeVariant.id, effectiveArch)
     }
   }
@@ -518,7 +511,7 @@ export default function ProductPage() {
               variant={isInstalled && isActivated ? "secondary" : "default"}
               onClick={handlePrimary}
               disabled={
-                installingNow || activatingTarget === "office" || (!isInstalled && (!activeVariant || checkingConflict || Boolean(conflict)))
+                activatingTarget === "office" || (!isInstalled && (!activeVariant || checkingConflict || Boolean(conflict)))
               }
             >
               {isInstalled && !isActivated && <KeyIcon data-icon="inline-start" />}

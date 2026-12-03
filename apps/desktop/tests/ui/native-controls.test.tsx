@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { AppRoot } from "@/App"
 import { createMockClient } from "./mock-client"
@@ -6,6 +7,29 @@ import { installedProduct, makeMultiVersionCatalog } from "./catalog-fixtures"
 import type { Change, Inventory } from "@/lib/contracts"
 
 describe("Desktop controls", () => {
+  it("opens Downloads when starting a download from a product", async () => {
+    const user = userEvent.setup()
+    const client = createMockClient()
+    render(<AppRoot client={client} initialRoute="/product/office-2024" />)
+    await user.click(await screen.findByRole("button", { name: "Descarregar", exact: true }, { timeout: 5000 }))
+    expect(await screen.findByRole("heading", { name: "Transferências", exact: true })).toBeInTheDocument()
+    expect(client.startDownload).toHaveBeenCalledWith("v-online-pt-x64", "x64")
+  })
+
+  it("opens Downloads when starting installation and keeps installation errors visible", async () => {
+    const user = userEvent.setup()
+    const job = await createMockClient().startDownload("v-online-pt-x64", "x64")
+    const client = createMockClient({
+      listDownloads: vi.fn(async () => [{ ...job, phase: "completed" as const }]),
+      installJob: vi.fn(async () => { throw new Error("Falha ao iniciar a instalação") }),
+    })
+    render(<AppRoot client={client} initialRoute="/product/office-2024" />)
+    await user.click(await screen.findByRole("button", { name: "Instalar", exact: true }, { timeout: 5000 }))
+    expect(await screen.findByRole("heading", { name: "Transferências", exact: true })).toBeInTheDocument()
+    expect(client.installJob).toHaveBeenCalledWith(job.id, false)
+    expect(await screen.findByRole("alert")).toHaveTextContent("Falha ao iniciar a instalação")
+  })
+
   it("starts advanced options closed with no repeated selection or installer label", async () => {
     render(<AppRoot client={createMockClient()} initialRoute="/product/office-2024" />)
     const trigger = await screen.findByRole("button", { name: /Opções avançadas/ }, { timeout: 5000 })
