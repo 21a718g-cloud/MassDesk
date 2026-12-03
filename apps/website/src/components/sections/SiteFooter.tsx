@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react"
-import { useReducedMotion } from "motion/react"
+import { usePrefersReducedMotion } from "@/lib/usePrefersReducedMotion"
+import { useScrollThreshold } from "@/lib/useScrollThreshold"
 import {
   ArrowSquareOutIcon,
   ArrowUpIcon,
@@ -12,27 +12,8 @@ import { assetUrl } from "@/lib/utils"
 
 export function SiteFooter() {
   const { t } = useLocale()
-  const reduceMotion = useReducedMotion()
-  const [showTop, setShowTop] = useState(false)
-
-  useEffect(() => {
-    let rafId = 0
-    const update = () => {
-      rafId = 0
-      const next = window.scrollY > 420
-      setShowTop((prev) => (prev === next ? prev : next))
-    }
-    const onScroll = () => {
-      if (rafId) return
-      rafId = window.requestAnimationFrame(update)
-    }
-    update()
-    window.addEventListener("scroll", onScroll, { passive: true })
-    return () => {
-      window.removeEventListener("scroll", onScroll)
-      if (rafId) window.cancelAnimationFrame(rafId)
-    }
-  }, [])
+  const reduceMotion = usePrefersReducedMotion()
+  const showTop = useScrollThreshold(420)
 
   const handleFooterLink = (
     e: React.MouseEvent<HTMLAnchorElement>,

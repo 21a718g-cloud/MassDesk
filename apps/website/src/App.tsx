@@ -1,4 +1,3 @@
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { AboutIconWall } from "@/components/sections/AboutIconWall"
 import { DownloadStage } from "@/components/sections/DownloadStage"
 import { FaqSection } from "@/components/sections/FaqSection"
@@ -11,22 +10,20 @@ import { I18nProvider, type Locale } from "@/lib/i18n"
 
 export function App({ initialLocale = "pt" }: { initialLocale?: Locale }) {
   return (
-    <TooltipProvider>
-      <I18nProvider initialLocale={initialLocale}>
-        <div className="min-h-screen bg-[#121212] text-[#D0D1D7]">
-          <SiteHeader />
-          <main>
-            <HeroSection />
-            <AboutIconWall />
-            <FeaturesBento />
-            <SourcesSplit />
-            <DownloadStage />
-            <FaqSection />
-          </main>
-          <SiteFooter />
-        </div>
-      </I18nProvider>
-    </TooltipProvider>
+    <I18nProvider initialLocale={initialLocale}>
+      <div className="min-h-screen bg-[#121212] text-[#D0D1D7]">
+        <SiteHeader />
+        <main>
+          <HeroSection />
+          <AboutIconWall />
+          <FeaturesBento />
+          <SourcesSplit />
+          <DownloadStage />
+          <FaqSection />
+        </main>
+        <SiteFooter />
+      </div>
+    </I18nProvider>
   )
 }
 

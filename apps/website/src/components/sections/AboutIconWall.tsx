@@ -1,4 +1,4 @@
-import { useReducedMotion } from "motion/react"
+import { usePrefersReducedMotion } from "@/lib/usePrefersReducedMotion"
 import { WindowsLogoIcon } from "@phosphor-icons/react"
 import { Button } from "@/components/ui/button"
 import { useLocale } from "@/lib/i18n"
@@ -33,7 +33,7 @@ const WALL_TILES = [
 
 export function AboutIconWall() {
   const { t } = useLocale()
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = usePrefersReducedMotion()
 
   const scrollToDownload = () => {
     const target = document.getElementById("download")
@@ -59,6 +59,10 @@ export function AboutIconWall() {
               className="flex aspect-[4/3] items-center justify-center rounded-xl border border-white/[0.08] bg-[#16171b] opacity-[0.11] transition-opacity duration-300 hover:opacity-[0.28]"
             >
               <img
+                loading="lazy"
+                decoding="async"
+                width={64}
+                height={64}
                 src={tile.src}
                 alt=""
                 className="size-8 select-none object-contain sm:size-10"

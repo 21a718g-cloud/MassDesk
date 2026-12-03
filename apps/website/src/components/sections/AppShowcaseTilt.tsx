@@ -66,6 +66,9 @@ export function AppShowcaseTilt({ imageSrc, alt }: AppShowcaseTiltProps) {
   }
 
   const webpSrc = imageSrc.replace(/\.png$/i, ".webp")
+  const srcSet = [640, 1040, 1600].map((width) =>
+    `${webpSrc.replace(/\.webp$/i, `-${width}w.webp`)} ${width}w`
+  ).concat(`${webpSrc} 2732w`).join(", ")
 
   return (
     <div
@@ -88,7 +91,13 @@ export function AppShowcaseTilt({ imageSrc, alt }: AppShowcaseTiltProps) {
         className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#111113] shadow-[0_32px_96px_-22px_rgba(37,99,235,0.34),0_20px_50px_-20px_rgba(0,0,0,0.9)]"
       >
         <picture>
-          {webpSrc !== imageSrc && <source srcSet={webpSrc} type="image/webp" />}
+          {webpSrc !== imageSrc && (
+            <source
+              srcSet={srcSet}
+              sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 1088px) calc(100vw - 48px), 1040px"
+              type="image/webp"
+            />
+          )}
           <img
             src={imageSrc}
             alt={alt}
@@ -96,7 +105,7 @@ export function AppShowcaseTilt({ imageSrc, alt }: AppShowcaseTiltProps) {
             height={1800}
             decoding="async"
             fetchPriority="high"
-            className="block h-auto w-full select-none object-cover"
+            className="block aspect-[2732/1800] h-auto w-full select-none object-cover"
             draggable={false}
           />
         </picture>

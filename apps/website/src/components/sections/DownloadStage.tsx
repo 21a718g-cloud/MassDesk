@@ -49,6 +49,10 @@ export function DownloadStage() {
             className={`absolute flex items-center justify-center rounded-2xl border border-white/[0.07] bg-[#16171b]/75 opacity-[0.22] ${tile.className}`}
           >
             <img
+                loading="lazy"
+                decoding="async"
+                width={64}
+                height={64}
               src={tile.src}
               alt=""
               className="size-1/2 select-none object-contain"
@@ -63,6 +67,10 @@ export function DownloadStage() {
         {/* Crisp rounded-dark App Icon */}
         <div className="mb-8 flex size-20 items-center justify-center rounded-[20px] border border-white/15 bg-[#111113] shadow-[0_24px_60px_-15px_rgba(37,99,235,0.45),0_12px_32px_rgba(0,0,0,0.8)]">
           <img
+                loading="lazy"
+                decoding="async"
+                width={64}
+                height={64}
             src={assetUrl("brand/massdesk-app-icon.svg")}
             alt="MassDesk"
             className="size-full rounded-[19px] select-none"

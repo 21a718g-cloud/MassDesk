@@ -28,7 +28,7 @@ function CatalogStudioVisual() {
             key={src}
             className="flex size-16 items-center justify-center rounded-2xl bg-[#131418] ring-1 ring-white/[0.07] sm:size-18"
           >
-            <img src={src} alt="" className="size-8 select-none" draggable={false} />
+            <img loading="lazy" decoding="async" width={64} height={64} src={src} alt="" className="size-8 select-none" draggable={false} />
           </div>
         ))}
       </div>
@@ -90,7 +90,7 @@ function ActivationStudioVisual() {
       <div className="flex w-full max-w-[360px] flex-col gap-3">
         <div className="flex items-center justify-between rounded-xl bg-[#131418] px-4 py-3 ring-1 ring-white/[0.07]">
           <div className="flex items-center gap-3">
-            <img src={assetUrl("products/office.svg")} alt="" className="size-5" />
+            <img loading="lazy" decoding="async" width={64} height={64} src={assetUrl("products/office.svg")} alt="" className="size-5" />
             <span className="text-sm font-medium text-[#F0F1F7]">Office</span>
           </div>
           <CheckCircleIcon weight="fill" className="size-4.5 text-[#3fb950]" />

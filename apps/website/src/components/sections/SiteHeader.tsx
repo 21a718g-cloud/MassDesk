@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { motion, useReducedMotion } from "motion/react"
+import { motion } from "motion/react"
+import { usePrefersReducedMotion } from "@/lib/usePrefersReducedMotion"
+import { useHeaderTransition } from "@/lib/useHeaderTransition"
+import { useScrollThreshold } from "@/lib/useScrollThreshold"
 import {
   ArrowSquareOutIcon,
   CaretDownIcon,
@@ -22,15 +25,15 @@ import { cn } from "@/lib/utils"
 
 export function SiteHeader() {
   const { locale, toggleLocale, t } = useLocale()
-  const reduceMotion = useReducedMotion()
-  const [pinned, setPinned] = useState(() =>
-    typeof window !== "undefined" ? window.scrollY > 48 : false
-  )
+  const reduceMotion = usePrefersReducedMotion()
+  const pinned = useScrollThreshold(48)
   const [activeSection, setActiveSection] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [linksOpen, setLinksOpen] = useState(false)
 
   const navRef = useRef<HTMLElement>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
+  useHeaderTransition(headerRef, pinned, reduceMotion, locale)
   const linkRefs = useRef<Record<string, HTMLAnchorElement | null>>({})
   const scrollLockUntilRef = useRef<number>(0)
   const [marker, setMarker] = useState<{ left: number; width: number } | null>(null)
@@ -58,39 +61,36 @@ export function SiteHeader() {
   }, [syncMarker])
 
   useEffect(() => {
-    const navIds = t.nav.items.map((item) => item.id)
+    const elements = t.nav.items.flatMap(({ id }) => {
+      const el = document.getElementById(id)
+      return el ? [{ id, el }] : []
+    })
+    let bounds: { id: string; top: number; bottom: number; height: number }[] = []
     let rafId = 0
+    let measureId = 0
 
     const updateScrollState = () => {
       rafId = 0
-      const nextPinned = window.scrollY > 48
-      setPinned((prev) => (prev === nextPinned ? prev : nextPinned))
-
       if (Date.now() < scrollLockUntilRef.current) return
 
       const probeY = window.innerHeight * 0.36
-      const elements = navIds
-        .map((id) => ({ id, el: document.getElementById(id) }))
-        .filter((entry): entry is { id: (typeof navIds)[number]; el: HTMLElement } => entry.el !== null)
-
-      if (!elements.length) return
-
-      const firstRect = elements[0].el.getBoundingClientRect()
-      const lastRect = elements[elements.length - 1].el.getBoundingClientRect()
+      if (!bounds.length) return
+      const y = window.scrollY
+      const firstRect = bounds[0]
+      const lastRect = bounds[bounds.length - 1]
 
       // Ignore unmeasured layout (e.g. jsdom where all rects are 0)
       if (firstRect.height === 0 && lastRect.height === 0) return
 
       // Clear active pill when in Hero (above first section) or past FAQ into Download/Footer
-      if (firstRect.top > probeY || lastRect.bottom < window.innerHeight * 0.22) {
+      if (firstRect.top - y > probeY || lastRect.bottom - y < window.innerHeight * 0.22) {
         setActiveSection((prev) => (prev === null ? prev : null))
         return
       }
 
-      let current: string | null = elements[0].id
-      for (const { id, el } of elements) {
-        const rect = el.getBoundingClientRect()
-        if (rect.top <= probeY) {
+      let current: string | null = bounds[0].id
+      for (const { id, top } of bounds) {
+        if (top - y <= probeY) {
           current = id
         }
       }
@@ -102,11 +102,31 @@ export function SiteHeader() {
       rafId = window.requestAnimationFrame(updateScrollState)
     }
 
-    updateScrollState()
+    const measure = () => {
+      measureId = 0
+      const y = window.scrollY
+      bounds = elements.map(({ id, el }) => {
+        const rect = el.getBoundingClientRect()
+        return { id, top: rect.top + y, bottom: rect.bottom + y, height: rect.height }
+      })
+      updateScrollState()
+    }
+    const scheduleMeasure = () => {
+      if (!measureId) measureId = requestAnimationFrame(measure)
+    }
+    const observer = new ResizeObserver(scheduleMeasure)
+    for (const { el } of elements) observer.observe(el)
+    measure()
+    window.addEventListener("resize", scheduleMeasure)
+    document.fonts?.addEventListener("loadingdone", scheduleMeasure)
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => {
+      observer.disconnect()
+      window.removeEventListener("resize", scheduleMeasure)
+      document.fonts?.removeEventListener("loadingdone", scheduleMeasure)
       window.removeEventListener("scroll", onScroll)
       if (rafId) window.cancelAnimationFrame(rafId)
+      if (measureId) window.cancelAnimationFrame(measureId)
     }
   }, [t.nav.items])
 
@@ -160,44 +180,28 @@ export function SiteHeader() {
           className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#121212]/95 via-[#121212]/55 to-transparent"
         />
       )}
-      <motion.div
+      <div
+        ref={headerRef}
         data-state={pinned ? "pinned" : "top"}
-        initial={false}
-        animate={
-          pinned
-            ? {
-                maxWidth: "960px",
-                height: "56px",
-                y: 12,
-                borderRadius: "9999px",
-                borderColor: "rgba(255,255,255,0.12)",
-                backgroundColor: "rgba(20,20,23,0.92)",
-                boxShadow: "0 12px 36px rgba(0,0,0,0.65)",
-                paddingLeft: "16px",
-                paddingRight: "10px",
-              }
-            : {
-                maxWidth: "1120px",
-                height: "72px",
-                y: 0,
-                borderRadius: "0px",
-                borderColor: "rgba(255,255,255,0)",
-                backgroundColor: "rgba(20,20,23,0)",
-                boxShadow: "0 0px 0px rgba(0,0,0,0)",
-                paddingLeft: "0px",
-                paddingRight: "0px",
-              }
-        }
-        transition={
-          reduceMotion
-            ? { duration: 0 }
-            : { duration: 0.4, ease: [0.77, 0, 0.175, 1] }
-        }
-        className="pointer-events-auto relative mx-auto flex w-full items-center justify-between border backdrop-blur-sm"
-        style={{ willChange: "transform" }}
+        className={cn(
+          "pointer-events-auto relative mx-auto flex w-full items-center justify-between border border-transparent",
+          pinned ? "h-14 max-w-[960px] translate-y-3 pr-2.5 pl-4" : "h-[72px] max-w-[1120px] px-0"
+        )}
       >
+        <div
+          aria-hidden="true"
+          data-header-part="surface"
+          className="pointer-events-none absolute -inset-px origin-top-left border backdrop-blur-sm transition-[background-color,border-color,border-radius,box-shadow] duration-400 [transition-timing-function:var(--ease-in-out)] motion-reduce:transition-none"
+          style={{
+            borderRadius: pinned ? 9999 : 0,
+            borderColor: pinned ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0)",
+            backgroundColor: pinned ? "rgba(20,20,23,0.92)" : "rgba(20,20,23,0)",
+            boxShadow: pinned ? "0 12px 36px rgba(0,0,0,0.65)" : "0 0px 0px rgba(0,0,0,0)",
+          }}
+        />
         {/* Brand mark */}
         <a
+          data-header-part="brand"
           href="#top"
           onClick={(e) => {
             e.preventDefault()
@@ -218,6 +222,7 @@ export function SiteHeader() {
         {/* Centered Desktop Navigation (marker positioned in nav-local coords to avoid parent-resize stretch) */}
         <nav
           ref={navRef}
+          data-header-part="nav"
           aria-label="Navegação principal"
           className="relative z-10 hidden items-center gap-1 min-[960px]:flex"
         >
@@ -269,6 +274,7 @@ export function SiteHeader() {
           <DropdownMenu open={linksOpen} onOpenChange={setLinksOpen}>
             <DropdownMenuTrigger asChild>
               <button
+                data-header-part="links"
                 type="button"
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium text-[#D0D1D7] transition-colors duration-180 hover:bg-white/[0.06] hover:text-[#F0F1F7]"
               >
@@ -307,16 +313,19 @@ export function SiteHeader() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Language Switcher: collapses width & margin cleanly when pinned */}
+          {/* Language Switcher */}
           <div
+            inert={pinned}
+            aria-hidden={pinned}
             className={cn(
-              "overflow-hidden transition-[max-width,margin,opacity] duration-400 [transition-timing-function:var(--ease-in-out)]",
+              "transition-opacity duration-400 [transition-timing-function:var(--ease-in-out)] motion-reduce:transition-none",
               pinned
-                ? "pointer-events-none mr-1.5 max-w-0 opacity-0"
-                : "mr-2 ml-1 max-w-20 opacity-100"
+                ? "pointer-events-none mr-1.5 w-0 opacity-0"
+                : "mr-2 ml-1 opacity-100"
             )}
           >
             <button
+              data-header-part="language"
               type="button"
               onClick={toggleLocale}
               aria-label={`Switch language (${locale === "pt" ? "EN" : "PT-PT"})`}
@@ -328,6 +337,7 @@ export function SiteHeader() {
           </div>
 
           <Button
+            data-header-part="download"
             type="button"
             onClick={() => scrollToSection("#download")}
             className="press-feedback h-9 cursor-pointer rounded-full bg-[#FAFAFA] px-4 text-sm font-semibold text-[#111113] hover:bg-white"
@@ -337,7 +347,7 @@ export function SiteHeader() {
         </div>
 
         {/* Mobile Controls (< 960px) */}
-        <div className="relative z-10 flex items-center gap-1.5 min-[960px]:hidden">
+        <div data-header-part="mobile" className="relative z-10 flex items-center gap-1.5 min-[960px]:hidden">
           <button
             type="button"
             onClick={toggleLocale}
@@ -358,7 +368,7 @@ export function SiteHeader() {
             {mobileOpen ? <XIcon className="size-5" /> : <ListIcon className="size-5" />}
           </button>
         </div>
-      </motion.div>
+      </div>
 
       {/* Mobile Floating Drawer */}
       {mobileOpen && (

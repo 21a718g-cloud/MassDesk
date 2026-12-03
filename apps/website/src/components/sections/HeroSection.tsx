@@ -1,17 +1,61 @@
-import { useReducedMotion } from "motion/react"
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { usePrefersReducedMotion } from "@/lib/usePrefersReducedMotion"
 import { GithubLogoIcon, WindowsLogoIcon } from "@phosphor-icons/react"
-import { BlurFade } from "@/components/ui/blur-fade"
 import { Button } from "@/components/ui/button"
-import { Dither } from "@/components/ui/dither"
 import { siteConfig } from "@/config/siteConfig"
 import { useLocale } from "@/lib/i18n"
 import { AppShowcaseTilt } from "./AppShowcaseTilt"
+
+const Dither = lazy(() => import("@/components/ui/dither").then(({ Dither }) => ({ default: Dither })))
+
+function HeroEnter({ children, delay, duration, offset, className }: {
+  children: ReactNode
+  delay: number
+  duration: number
+  offset: number
+  className?: string
+}) {
+  return (
+    <div
+      className={`hero-enter ${className ?? ""}`}
+      style={{
+        "--hero-offset": `${-offset}px`,
+        animationDelay: `${delay + 0.04}s`,
+        animationDuration: `${duration}s`,
+      } as CSSProperties}
+    >
+      {children}
+    </div>
+  )
+}
 
 const HERO_DITHER_STOPS = ["#121212", "#162038", "#1d4ed8", "#38BDF8"] as const
 
 export function HeroSection() {
   const { t } = useLocale()
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = usePrefersReducedMotion()
+
+  const [backdropReady, setBackdropReady] = useState(false)
+  useEffect(() => {
+    let idle = 0
+    let timer = 0
+    let secondFrame = 0
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        if (window.requestIdleCallback) {
+          idle = window.requestIdleCallback(() => setBackdropReady(true), { timeout: 200 })
+        } else {
+          timer = window.setTimeout(() => setBackdropReady(true), 0)
+        }
+      })
+    })
+    return () => {
+      cancelAnimationFrame(firstFrame)
+      cancelAnimationFrame(secondFrame)
+      if (idle) window.cancelIdleCallback(idle)
+      clearTimeout(timer)
+    }
+  }, [])
 
   const scrollToDownload = () => {
     const target = document.getElementById("download")
@@ -45,18 +89,21 @@ export function HeroSection() {
 
         {/* WebGL2 Bayer-dithered aurora curtains, radially feathered via static vignette */}
         <div className="absolute inset-0">
-          <Dither
-            pattern="aurora"
-            colors={HERO_DITHER_STOPS}
-            matrix={8}
-            dotSize={2}
-            intensity={0.62}
-            speed={reduceMotion ? 0 : 0.65}
-            fps={24}
-            maxDpr={1.25}
-            interactive={!reduceMotion}
-            className="opacity-80"
-          />
+          {backdropReady && (
+            <Suspense fallback={null}>
+              <Dither
+                colors={HERO_DITHER_STOPS}
+                matrix={8}
+                dotSize={2}
+                intensity={0.62}
+                speed={reduceMotion ? 0 : 0.65}
+                fps={24}
+                maxDpr={1.25}
+                interactive={!reduceMotion}
+                className="opacity-80"
+              />
+            </Suspense>
+          )}
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_82%_72%_at_50%_36%,transparent_25%,#121212_84%)]" />
         </div>
 
@@ -68,19 +115,19 @@ export function HeroSection() {
       {/* Hero Foreground Content */}
       <div className="pointer-events-none relative z-10 mx-auto w-full max-w-[1120px] px-4 sm:px-6">
         <div className="mx-auto flex max-w-[740px] flex-col items-center text-center">
-          <BlurFade delay={0.04} duration={reduceMotion ? 0.15 : 0.4} offset={10} blur="0px">
+          <HeroEnter delay={0.04} duration={reduceMotion ? 0.15 : 0.4} offset={10}>
             <h1 className="text-balance text-[2.25rem] font-bold leading-[1.14] tracking-[-0.03em] text-[#F0F1F7] sm:text-[2.85rem] md:text-[3.35rem]">
               {t.hero.title}
             </h1>
-          </BlurFade>
+          </HeroEnter>
 
-          <BlurFade delay={0.12} duration={reduceMotion ? 0.15 : 0.4} offset={8} blur="0px">
+          <HeroEnter delay={0.12} duration={reduceMotion ? 0.15 : 0.4} offset={8}>
             <p className="mt-5 max-w-[540px] text-pretty text-[15px] leading-relaxed text-[#D0D1D7] sm:text-[17px]">
               {t.hero.subtitle}
             </p>
-          </BlurFade>
+          </HeroEnter>
 
-          <BlurFade delay={0.18} duration={reduceMotion ? 0.15 : 0.4} offset={8} blur="0px">
+          <HeroEnter delay={0.18} duration={reduceMotion ? 0.15 : 0.4} offset={8}>
             <div className="pointer-events-auto mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
               <Button
                 type="button"
@@ -101,21 +148,20 @@ export function HeroSection() {
                 {t.hero.secondaryCta}
               </Button>
             </div>
-          </BlurFade>
+          </HeroEnter>
         </div>
 
-        <BlurFade
+        <HeroEnter
           delay={0.26}
           duration={reduceMotion ? 0.15 : 0.45}
           offset={12}
-          blur="0px"
           className="pointer-events-auto"
         >
           <AppShowcaseTilt
             imageSrc={t.hero.showcaseImageSrc}
             alt={t.hero.showcaseAlt}
           />
-        </BlurFade>
+        </HeroEnter>
       </div>
     </section>
   )
