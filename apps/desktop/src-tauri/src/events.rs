@@ -11,7 +11,6 @@ pub const EVENT_SOURCE_CHANGED: &str = "sourceChanged";
 
 const DEFAULT_PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
-/// Rate-limits noisy progress updates to at most four emissions per second.
 #[derive(Debug, Clone)]
 pub struct ProgressLimiter {
     min_interval: Duration,
@@ -32,7 +31,6 @@ impl ProgressLimiter {
         }
     }
 
-    /// Returns `true` when enough time has elapsed since the previous emission.
     pub fn admit(&mut self, now: Instant) -> bool {
         match self.last_emitted {
             Some(previous) if now.saturating_duration_since(previous) < self.min_interval => false,
@@ -48,7 +46,6 @@ impl ProgressLimiter {
     }
 }
 
-/// Monotonic revision tracker for typed desktop events emitted to the main window.
 #[derive(Default)]
 pub struct EventBus {
     revision: AtomicU64,

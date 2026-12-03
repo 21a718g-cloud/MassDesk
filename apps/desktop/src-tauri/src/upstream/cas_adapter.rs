@@ -42,8 +42,6 @@ fn parse_license_status(raw: &str) -> Observation {
     }
 }
 
-/// Versioned conservative parser for Check Activation Status (CAS) output.
-/// Unrecognized or incomplete output always remains `Observation::Unknown` even when `exit_code == Some(0)`.
 pub fn adapt_cas_output(capture: DiagnosticCapture, report_ref: &str) -> DiagnosticObservation {
     let mut section = Section::None;
     let mut method = DiagnosticMethodEvidence::default();

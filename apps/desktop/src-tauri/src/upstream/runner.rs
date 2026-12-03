@@ -93,11 +93,9 @@ pub fn build_elevated_mas_params(op_id: &str, cmd_path: &Path) -> String {
 
 pub fn build_cmd_c_raw_arg(cmd_path: &Path, switch_arg: &str) -> String {
     let path_str = cmd_path.to_string_lossy();
-    // cmd.exe /c ""path" /switch /S"" preserves quotes around paths containing spaces.
     format!("/c \"\"{path_str}\" {switch_arg} /S\"")
 }
 
-/// Runs a verified MAS script in an already-elevated child invocation before Tauri initializes.
 pub fn run_elevated_mas_from_args(args: &[std::ffi::OsString]) -> Option<i32> {
     if args.first().and_then(|s| s.to_str()) != Some(ELEVATED_MAS_FLAG) {
         return None;

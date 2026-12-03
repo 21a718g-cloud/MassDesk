@@ -109,7 +109,6 @@ fn start_with_ready_storage(
                     );
                 }
             }
-            // Re-run reconciliation once catalog is refreshed, in case startup ran before catalog existed.
             let _ = install.reconcile_live_operations();
 
             loop {

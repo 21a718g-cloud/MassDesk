@@ -15,8 +15,6 @@ const GATE_OPEN: u8 = 0;
 const GATE_DECIDING: u8 = 1;
 const GATE_CLOSING: u8 = 2;
 
-/// Coordinates window close requests so repeated clicks on X share one decision
-/// and cancelling the prompt reopens the gate cleanly.
 #[derive(Debug, Default)]
 pub struct CloseGate {
     state: AtomicU8,
@@ -58,7 +56,6 @@ pub enum LifecycleError {
     ExternalOperationsDisabledInSmokeMode,
 }
 
-/// Runtime mode controlling storage isolation and whether external OS operations are allowed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunMode {
     Normal,
@@ -159,8 +156,6 @@ pub enum CloseError {
     Downloads(String),
 }
 
-/// Checks whether MassDesk-owned files exist in `Downloads/` and, when present,
-/// invokes `ask_cleanup` (`Some(true)` = delete, `Some(false)` = keep, `None` = cancel close).
 pub fn resolve_close_cleanup<F>(
     db: &Arc<Mutex<Database>>,
     downloads_dir: &Path,
@@ -221,8 +216,6 @@ where
     }
 }
 
-/// Pauses active downloads, runs optional Downloads cleanup prompt (skipping any mounted
-/// installer images and paused/active resumable downloads), and flushes SQLite before allowing exit.
 pub fn prepare_exit<F>(
     db: &Arc<Mutex<Database>>,
     downloads: &DownloadManager,

@@ -128,8 +128,6 @@ pub fn verify_bytes(artifact: &Artifact, bytes: &[u8]) -> Result<(), ArtifactCac
     Ok(())
 }
 
-/// Opens the cached artifact with `FILE_SHARE_READ` only (blocking concurrent write/delete)
-/// and verifies raw SHA-256 + byte size from that exact open handle before execution.
 pub fn open_verified_for_execution(
     verified: &VerifiedArtifact,
 ) -> Result<File, ArtifactCacheError> {
