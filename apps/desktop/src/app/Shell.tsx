@@ -11,7 +11,7 @@ import {
 import {
   DownloadSimpleIcon,
   GridFourIcon,
-  ShieldCheckIcon,
+  KeyIcon,
   SlidersHorizontalIcon,
 } from "@phosphor-icons/react"
 import { Badge } from "@/components/ui/badge"
@@ -89,7 +89,7 @@ function Navigation() {
   const entries = [
     { path: "/catalog", label: t("nav.catalog"), Icon: GridFourIcon },
     { path: "/downloads", label: t("nav.downloads"), Icon: DownloadSimpleIcon },
-    { path: "/activation", label: t("nav.activation"), Icon: ShieldCheckIcon },
+    { path: "/activation", label: t("nav.activation"), Icon: KeyIcon },
   ]
 
   const smallSymbol = "/massdesk-symbol-small.svg"

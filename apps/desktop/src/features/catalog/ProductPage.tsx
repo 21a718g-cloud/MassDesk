@@ -4,7 +4,7 @@ import {
   CaretDownIcon,
   CheckIcon,
   DownloadSimpleIcon,
-  ShieldCheckIcon,
+  KeyIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -427,7 +427,7 @@ export default function ProductPage() {
               }
             >
               {isInstalled && !isActivated && (
-                <ShieldCheckIcon data-icon="inline-start" />
+                <KeyIcon data-icon="inline-start" />
               )}
               {!isInstalled && <DownloadSimpleIcon data-icon="inline-start" />}
               {activatingTarget === "office" ? t("detail.activating") : primaryLabel}

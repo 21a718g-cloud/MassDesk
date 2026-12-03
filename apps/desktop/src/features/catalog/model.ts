@@ -37,10 +37,15 @@ const APP_ICONS = new Set([
   "visio",
   "project",
   "onedrive",
+  "skype",
+  "lync",
+  "infopath",
+  "sharepoint",
 ])
 
 export function resolveProductIcon(family: string): string {
   const lower = family.toLowerCase()
+  if (lower === "groove") return "onedrive"
   for (const name of APP_ICONS) {
     if (lower.includes(name)) return name
   }

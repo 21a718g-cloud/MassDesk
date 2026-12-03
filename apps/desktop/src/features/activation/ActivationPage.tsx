@@ -3,7 +3,7 @@ import {
   ArrowSquareOutIcon,
   CheckCircleIcon,
   MonitorIcon,
-  ShieldCheckIcon,
+  KeyIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -152,7 +152,7 @@ export default function ActivationPage() {
               disabled={activatingTarget !== null}
               onClick={runOfficeActivation}
             >
-              {!officeConfirmed && <ShieldCheckIcon data-icon="inline-start" />}
+              {!officeConfirmed && <KeyIcon data-icon="inline-start" />}
               {activatingTarget === "office"
                 ? t("activation.checking")
                 : officeConfirmed
@@ -197,7 +197,7 @@ export default function ActivationPage() {
               disabled={activatingTarget !== null}
               onClick={runWindowsActivation}
             >
-              {!winConfirmed && <ShieldCheckIcon data-icon="inline-start" />}
+              {!winConfirmed && <KeyIcon data-icon="inline-start" />}
               {activatingTarget === "windows"
                 ? t("activation.checking")
                 : winConfirmed
@@ -216,7 +216,7 @@ export default function ActivationPage() {
               href={`https://github.com/${art.repository}`}
             >
               <span>{`${art.repository} (${art.license})`}</span>
-              <ArrowSquareOutIcon />
+              <ArrowSquareOutIcon aria-hidden="true" />
             </ExternalLink>
           ))}
         </div>

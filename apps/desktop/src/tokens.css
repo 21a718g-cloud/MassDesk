@@ -501,6 +501,14 @@ h2 {
   background: var(--cover-app);
 }
 
+.cover-skype,
+.cover-lync,
+.cover-infopath,
+.cover-sharepoint,
+.cover-onedrive {
+  background: var(--cover-app);
+}
+
 .cover-visio > span,
 .cover-project > span,
 .cover-word > span,
@@ -846,12 +854,14 @@ h2 {
   margin-top: 24px;
   color: var(--muted-foreground);
   font-size: 12px;
+  line-height: 20px;
 }
 
 .quiet-note svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+  margin-block-start: 2px;
 }
 
 .activation-grid {
@@ -925,12 +935,20 @@ h2 {
 
 .upstream-links a {
   display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  align-items: flex-start;
+  gap: 6px;
   font-size: 12px;
+  line-height: 20px;
   color: var(--muted-foreground);
   text-decoration: none;
   transition: color 120ms ease;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.upstream-links a span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .upstream-links a:hover {
@@ -938,8 +956,10 @@ h2 {
 }
 
 .upstream-links svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-block-start: 2px;
 }
 
 .settings-page {

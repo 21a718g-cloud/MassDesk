@@ -307,8 +307,8 @@ export default function DownloadsPage() {
       )}
 
       <p className="quiet-note">
-        <InfoIcon />
-        {t("downloads.openFolderNote")}
+        <InfoIcon aria-hidden="true" />
+        <span>{t("downloads.openFolderNote")}</span>
       </p>
     </div>
   )
