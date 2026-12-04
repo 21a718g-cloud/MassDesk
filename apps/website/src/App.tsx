@@ -8,7 +8,7 @@ import { SiteHeader } from "@/components/sections/SiteHeader"
 import { SourcesSplit } from "@/components/sections/SourcesSplit"
 import { I18nProvider, type Locale } from "@/lib/i18n"
 
-export function App({ initialLocale = "pt" }: { initialLocale?: Locale }) {
+export function App({ initialLocale = "en" }: { initialLocale?: Locale }) {
   return (
     <I18nProvider initialLocale={initialLocale}>
       <div className="min-h-screen bg-[#121212] text-[#D0D1D7]">
