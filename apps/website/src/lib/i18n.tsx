@@ -13,7 +13,7 @@ const I18nContext = createContext<I18nContextValue | null>(null)
 
 export function I18nProvider({
   children,
-  initialLocale = "pt",
+  initialLocale = "en",
 }: {
   children: ReactNode
   initialLocale?: Locale
